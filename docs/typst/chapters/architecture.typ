@@ -51,14 +51,11 @@ The core data structures form a clear ownership hierarchy:
 
 ```
 chsm/
-├── gui/                    # Visual editor + code generators
-│   ├── chsm_backend.py    # Eel backend + debug server
-│   ├── c_gen/              # C code generator
-│   ├── py_gen/             # Python code generator
-│   ├── js_gen/             # JavaScript code generator
-│   ├── java_gen/           # Java code generator
-│   ├── vhdl_gen/           # VHDL code generator
-│   └── web/                # Frontend HTML/CSS/JS
+├── chsm/                   # Editor, checks, simulation, code generators
+│   ├── templates/          # One Jinja template per language
+│   ├── module_template/    # What `chsm new` starts from
+│   └── web/                # The page of the editor
+├── tests/                  # Tests of the package
 ├── languages/
 │   └── c/                  # C runtime + modules
 │       ├── c_rf/           # CRF library (cevent, cqueue, cpool, crf)

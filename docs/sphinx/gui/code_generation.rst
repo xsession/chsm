@@ -1,116 +1,51 @@
 .. _gui_code_generation:
 
 ==========================
-Code Generation Pipeline
+Code Generation
 ==========================
 
-The code generator transforms the visual model into compileable source
-files for five target languages.
-
-Pipeline Overview
-==================
-
-.. mermaid::
-
-   flowchart LR
-     JSON["Model JSON"] --> Parser["parser.py"]
-     Parser --> AST["Internal AST"]
-     AST --> Jinja["Jinja2 Templates"]
-     Jinja --> C["C output"]
-     Jinja --> Py["Python output"]
-     Jinja --> JS["JavaScript output"]
-     Jinja --> Java["Java output"]
-     Jinja --> VHDL["VHDL output"]
-
-1. **Model JSON** — The ``.chsm`` file saved by the editor.
-2. **parser.py** — Walks the JSON, resolves parent chains, computes
-   exit/entry paths, and builds a flat AST dictionary.
-3. **Jinja2 Templates** — Language-specific ``.j2`` templates render
-   the AST into source code.
-
-Supported Languages
-====================
+The hierarchy is gone before any template is rendered: ``chsm/hsm`` makes a table of what each signal does in each leaf state, with
+the exit, entry and init functions on the way. Every language writes the same table, so all of them behave alike;
+``tests/test_languages.py`` builds and runs random machines in each and compares them with the simulation.
 
 .. list-table::
-   :widths: 15 30 30 25
+   :widths: 14 26 60
    :header-rows: 1
 
-   * - Language
-     - Generator module
-     - Template
-     - Output
-   * - C
-     - ``gui/c_gen/hsm/sm.py``
-     - ``sm_temp.c.j2``, ``sm_temp.h.j2``
-     - ``<module>.c``, ``<module>.h``
-   * - Python
-     - ``gui/py_gen/render.py``
-     - ``state_machine_template.py.j2``
-     - ``<module>.py``
-   * - JavaScript
-     - ``gui/js_gen/render.py``
-     - ``state_machine_template.js.j2``
-     - ``<module>.js``
-   * - Java
-     - ``gui/java_gen/render.py``
-     - ``state_machine_template.java.j2``
-     - ``<module>.java``
-   * - VHDL
-     - ``gui/vhdl_gen/render.py``
-     - ``state_machine_template.vhdl.j2``
-     - ``<module>.vhdl``
+   * - Target
+     - Files
+     - Your part
+   * - ``c``
+     - ``.h``, ``.c``, ``_functions.c``
+     - ``_functions.c`` is written once and then yours; no library needed
+   * - ``crf``
+     - ``.c``, ``_functions.h``
+     - the functions; runs on the CRF library (events with data, queues, pools)
+   * - ``cpp``
+     - ``.hpp``, ``.cpp``
+     - derive from the class, override its functions
+   * - ``csharp``, ``java``
+     - ``.cs``, ``.java``
+     - the same
+   * - ``python``, ``javascript``, ``typescript``
+     - ``.py``, ``.mjs``, ``.ts``
+     - the same
+   * - ``rust``
+     - ``.rs``
+     - implement the trait ``Actions``
+   * - ``verilog``, ``vhdl``
+     - ``.v``, ``.vhd``
+     - guards are inputs, functions are outputs that are high for one clock
+   * - ``drawio``, ``qmodel``
+     - ``.drawio``, ``.qmodel``
+     - other editors: draw.io, and QM / QP
 
-AST Structure
-==============
-
-The parser produces a dictionary consumed by every template:
-
-.. code-block:: python
-
-   {
-       "name": "my_hsm",
-       "states": [
-           {"name": "idle", "id": 0, "parent": None,
-            "entry": "idle_entry", "exit": "idle_exit",
-            "children": [1, 2]},
-           ...
-       ],
-       "transitions": [
-           {"source": 0, "target": 1,
-            "signal": "SIG_START", "guard": None,
-            "actions": ["start_motor"],
-            "exit_path": ["idle_exit"],
-            "entry_path": ["running_entry"]},
-           ...
-       ],
-       "signals": ["SIG_START", "SIG_STOP", ...],
-   }
-
-Key computed fields:
-
-* **exit_path** / **entry_path** — Pre-calculated lists of user
-  functions to call during a transition (exits bottom-up, entries
-  top-down).
-
-C Code Generator Details
-==========================
-
-The C generator (``gui/c_gen/hsm/sm.py``) produces two additional
-artefacts per module on top of the Jinja render:
-
-* **Function stubs** — ``sm_functions_temp.c.j2`` / ``.h.j2`` generate
-  skeleton entry/exit/guard functions that the developer fills in.
-* **Unit test scaffold** — ``unittest_temp.c.j2`` generates a Unity
-  test file with one test case per transition.
-
-Invoking from CLI
-==================
+Bodies in C that the drawing has for its functions are used in C and C++; the other languages carry them as a comment.
+In hardware all that belongs to one event happens in one clock: the order of the functions is lost, and all guards are
+read before any of them acts.
 
 .. code-block:: bash
 
-   python -m gui.c_gen.hsm.sm  path/to/model.json  --output build/
+   chsm generate doc/lamp.html -t rust -o src/
 
-   python -m gui.py_gen.render  path/to/model.json
-   python -m gui.js_gen.render  path/to/model.json
-   python -m gui.java_gen.render path/to/model.json
-   python -m gui.vhdl_gen.render path/to/model.json
+A project with templates or paths of its own uses jobs: :ref:`config_project_settings`.

@@ -11,8 +11,8 @@ If you’re not familiar with Python, no big deal. We’re keeping things simple
 ### Start the GUI
 
 1. Go the the root directory of the CHSM repo
-2. Run the following command: `python cgen\chsm_backend.py`
-3. A browser window should pop up:
+2. Run the following commands: `pip install -e .`, then `chsm`
+3. A browser window should pop up (the pictures of this tutorial show an older look of the editor):
 
 ![CHSM GUI](pic/t1.png)
 

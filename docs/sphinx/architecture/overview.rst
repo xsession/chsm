@@ -19,47 +19,36 @@ Layers
 GUI Editor
 ----------
 
-A browser-based drawing tool served by a Python Eel backend.
-State machines are stored as JSON embedded in self-contained HTML files,
-making them viewable in any browser without the editor.
+A page (``chsm/web``, vanilla JavaScript and SVG) and a small web server of the Python standard library
+(``chsm/server.py``). State machines are stored as JSON inside of self-contained HTML files, so that any browser
+shows them without the editor. The page shows a machine twice: as a hierarchical drawing and as a linear statechart.
 
-* **Frontend:** Vanilla JavaScript (no framework), SVG canvas.
-* **Backend:** ``chsm_backend.py`` — Eel web-socket bridge, file I/O,
-  code generation trigger, debug server.
-* **Themes:** Solarized Light, Solarized Dark, Default.
+``chsm/service.py`` is everything the page asks for as one function call, ``Service.call(name, data)``. A host program can
+serve it under an address of its own instead of ``server.py``.
 
-Code Generator
---------------
-
-Transforms the model JSON into compilable source code.
+Package
+-------
 
 .. list-table::
-   :widths: 15 20 65
+   :widths: 25 75
    :header-rows: 1
 
-   * - Language
-     - Module
-     - Output
-   * - C
-     - ``gui/c_gen/hsm/sm.py``
-     - AST-based ``.c`` + ``_functions.h`` via ``ast.py``
-   * - Python
-     - ``gui/py_gen/render.py``
-     - Jinja2 template → ``.py``
-   * - JavaScript
-     - ``gui/js_gen/render.py``
-     - Jinja2 template → ``.js``
-   * - Java
-     - ``gui/java_gen/render.py``
-     - Jinja2 template → ``.java``
-   * - VHDL
-     - ``gui/vhdl_gen/render.py``
-     - Jinja2 template → ``.vhd``
-
-The C generator (``sm.py``) constructs a full abstract syntax tree and emits
-C source through ``__str__`` methods on the AST nodes.  All other generators
-use the shared Jinja state machine class (``sm_jinja.py``) with
-language-specific templates.
+   * - Module
+     - Task
+   * - ``drawing``
+     - reads, writes and draws the files
+   * - ``hsm``
+     - the parser of the labels, and the flattened machine: for every leaf state, what each signal does
+   * - ``project``, ``languages``
+     - code from the flattened machine, through one Jinja template per language
+   * - ``check``, ``simulate``
+     - what is wrong with a machine; runs it in the order of the generated code
+   * - ``edit``, ``layout``
+     - the edits of the linear view; places states and routes transitions
+   * - ``qmodel``, ``convert``
+     - QModel-1 (``.qmodel``) to a drawing and back
+   * - ``debug``
+     - the channel to a running machine
 
 CRF Runtime Library
 -------------------
@@ -91,15 +80,11 @@ Directory Layout
 ::
 
    chsm/
-   ├── gui/                    Editor + code generators
-   │   ├── chsm_backend.py    Eel backend
-   │   ├── c_gen/              C code generator (AST-based)
-   │   ├── py_gen/             Python generator (Jinja2)
-   │   ├── js_gen/             JavaScript generator (Jinja2)
-   │   ├── java_gen/           Java generator (Jinja2)
-   │   ├── vhdl_gen/           VHDL generator (Jinja2)
-   │   ├── module_generator/   New-module wizard (cookiecutter)
-   │   └── web/                HTML/CSS/JS frontend
+   ├── chsm/                   Editor, checks, simulation, code generators
+   │   ├── templates/          One Jinja template per language
+   │   ├── module_template/    What ``chsm new`` starts from
+   │   └── web/                The page of the editor
+   ├── tests/                  Tests of the package
    ├── languages/
    │   └── c/
    │       ├── c_rf/           CRF runtime library

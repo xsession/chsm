@@ -145,13 +145,25 @@ export default function Canvas() {
           removeState(stId);
           pushHistory();
         } else {
-          // Check transitions
-          // Simple: find closest transition path segment
-          for (const [trId] of Object.entries(model.transitions)) {
-            // For simplicity just check bounding box
-            removeTransition(trId);
+          // the transition whose line is nearest, not farther than one grid step
+          let nearest: string | null = null;
+          let least = 1;
+          for (const [trId, tr] of Object.entries(model.transitions)) {
+            for (let i = 1; i < tr.vertices.length; i++) {
+              const [ax, ay] = tr.vertices[i - 1];
+              const [bx, by] = tr.vertices[i];
+              const length = (bx - ax) ** 2 + (by - ay) ** 2;
+              const at = length ? Math.max(0, Math.min(1, ((pt[0] - ax) * (bx - ax) + (pt[1] - ay) * (by - ay)) / length)) : 0;
+              const distance = Math.hypot(pt[0] - ax - at * (bx - ax), pt[1] - ay - at * (by - ay));
+              if (distance <= least) {
+                least = distance;
+                nearest = trId;
+              }
+            }
+          }
+          if (nearest) {
+            removeTransition(nearest);
             pushHistory();
-            break;
           }
         }
         setMode('idle');

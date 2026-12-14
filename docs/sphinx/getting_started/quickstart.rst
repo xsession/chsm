@@ -12,7 +12,7 @@ Step 1 — Launch the Editor
 
 .. code-block:: bash
 
-   python gui/chsm_backend.py
+   chsm
 
 A browser window opens with an empty canvas.
 
@@ -44,17 +44,16 @@ The editor parses the header and creates a canvas with the ``__top__`` state.
 Step 3 — Draw States
 =====================
 
-* **Add a state:** Double-click on the canvas inside the ``__top__`` boundary.
-* **Rename a state:** Select the state, type the new name in the *Label*
-  field, click *Apply*.
-* **Add an initial transition:** Double-click to create an *initial node*,
-  then drag from it to the entry state.
+* **Add a state:** press ``s`` where the mouse is, or use *+ State* of the linear view.
+* **Rename a state:** select it and write its name in the panel, or press ``F2`` in the linear view.
+* **Add an initial transition:** the linear view makes one with the first state. In the
+  drawing: ``i`` for the initial state, ``t`` for its transition.
 
 Step 4 — Add Transitions
 ==========================
 
-1. Hover the source state until a connector appears.
-2. Drag from the connector to the target state.
+1. Press ``t`` and click the border of the source state; each click on the paper is a corner.
+2. Click the border of the target state.
 3. Select the transition and set its label using the pattern:
 
    ::
@@ -66,7 +65,7 @@ Step 4 — Add Transitions
 Step 5 — Generate Code
 ========================
 
-Click **Code gen** in the sidebar.  Two files are produced:
+Open the tab **Code**, choose a language and write the files. With CRF two files are produced:
 
 * ``src/<module>.c`` — State handler functions with switch-case dispatch.
 * ``inc/<module>_functions.h`` — Prototypes for user action / guard functions.

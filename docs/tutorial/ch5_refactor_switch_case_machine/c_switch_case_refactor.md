@@ -249,7 +249,7 @@ The drawing is finished so its time to generate some code. Let's start with gene
 
 We need 2 enum types, one with the state names and another with the event names. To make it easier to write
 templates for custom state machines there is a collection of jinja snippets we can use here:
-[chsm_template_snippets.jinja](../../cgen/templates/chsm_template_snippets.jinja)
+[chsm_template_snippets.jinja](../../../chsm/templates/chsm_template_snippets.jinja)
 
 There are two snippets here that are interesting for us now. One extracts state names and another extracts
 event names:

@@ -11,7 +11,7 @@ Of the GUI and code generation
 
 .. code-block:: bash
 
-   pip3 install eel docopt
+   pip3 install -e .
 
 Of the C unit tests
 --------------------

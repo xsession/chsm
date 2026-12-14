@@ -36,15 +36,15 @@ Install the GUI and Code Generator
 
    .. code-block:: bash
 
-      pip install eel docopt cookiecutter
+      pip install -e .
 
 3. Launch the editor:
 
    .. code-block:: bash
 
-      python gui/chsm_backend.py
+      chsm
 
-   The editor opens in your default browser at ``http://127.0.0.1:<port>/main.html``.
+   The editor opens in your default browser at ``http://127.0.0.1:<port>/``.
 
 Install the C Unit Test Framework
 ==================================

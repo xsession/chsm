@@ -4,88 +4,49 @@
 Project Settings
 ==============================
 
-The CHSM editor stores per-project configuration in JSON files alongside
-the state-machine model.
-
-``settings.json``
-==================
-
-Located at ``gui/c_gen/templates/settings.json``, this file provides
-defaults for code generation:
+``.chsm/settings.json`` in the folder of a file, or in one above it, says what code is made for it. Each key is the name
+of a file, usually the header of the machine. Paths are relative to that file.
 
 .. code-block:: json
 
    {
-     "output_dir": "build/gen",
-     "language": "c",
-     "indent": 4,
-     "line_ending": "lf",
-     "header_guard_style": "pragma_once"
+       "lamp.h": {
+           "drawing": "../doc/lamp.html",
+           "jobs": [
+               {
+                   "title": "C code",
+                   "output": "../src/lamp.c",
+                   "template": "chsm_c_template.jinja",
+                   "template_params": {"top_func": "lamp_top"}
+               }
+           ]
+       }
    }
 
+``chsm run inc/lamp.h`` or the editor's tab *Code* runs the jobs.
+
 .. list-table::
-   :widths: 25 15 60
+   :widths: 20 80
    :header-rows: 1
 
    * - Key
-     - Type
-     - Description
-   * - ``output_dir``
-     - string
-     - Relative path for generated files.
+     - Meaning
+   * - ``output``
+     - the file to write
+   * - ``template``
+     - one of ``chsm/templates``, or a file in the ``.chsm`` folder
+   * - ``template_params``
+     - whatever the template uses, as ``data.template_params``
+   * - ``insert``
+     - ``{"start_mark": ..., "end_mark": ...}``: write only between these two lines of an existing file
+   * - ``once``
+     - write only if the file is not there yet
    * - ``language``
-     - string
-     - Default target language (``c``, ``python``, ``js``, ``java``, ``vhdl``).
-   * - ``indent``
-     - int
-     - Indentation width in spaces.
-   * - ``line_ending``
-     - string
-     - ``lf`` or ``crlf``.
-   * - ``header_guard_style``
-     - string
-     - ``pragma_once`` or ``ifndef``.
+     - gives the template ``data.machine``, the machine written for one of the languages of ``chsm/languages.py``
+   * - ``raw_data``, ``dump_ir``
+     - ``data.raw_data``: the drawing itself; a ``.json`` with all that the template gets beside the drawing
 
-``model.json``
-===============
+``debug_prefix`` among the parameters of the CRF templates adds a call of ``<prefix>_debug_log_func`` to every handled
+signal, unless ``CHSM_CFG_NO_DEBUG`` is defined.
 
-The template model file (``gui/c_gen/templates/model.json``) defines
-the default structure for new state-machine projects:
-
-.. code-block:: json
-
-   {
-     "name": "",
-     "states": [],
-     "transitions": [],
-     "settings": {}
-   }
-
-Per-Module Overrides
-=====================
-
-Each module directory may contain its own ``settings.json`` that
-overrides the global defaults.  The code generator merges settings
-with module-level values taking precedence.
-
-Theme Configuration
-====================
-
-Visual themes are CSS files under ``gui/web/themes/``.  To create a
-custom theme:
-
-1. Copy ``default.css`` to ``my_theme.css`` in the same directory.
-2. Edit CSS custom properties:
-
-   .. code-block:: css
-
-      :root {
-        --bg-primary: #1a1a2e;
-        --text-primary: #e0e0e0;
-        --accent: #0f3460;
-        --state-fill: #16213e;
-        --state-stroke: #0f3460;
-        --transition-color: #e94560;
-      }
-
-3. The theme appears automatically in the sidebar theme selector.
+The tutorial (``docs/tutorial``) writes a template from the start.

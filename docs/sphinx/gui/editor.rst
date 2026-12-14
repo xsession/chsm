@@ -1,105 +1,57 @@
 .. _gui_editor:
 
 =========================
-Visual State Editor
+Editor
 =========================
-
-The CHSM GUI is a browser-based visual editor for hierarchical state
-machines.  It runs locally via `Eel <https://github.com/python-eel/Eel>`_
-(Python ↔ Chromium bridge).
-
-Launching
-=========
 
 .. code-block:: bash
 
-   cd gui
-   python chsm_backend.py
+   pip install -e .
+   chsm doc/lamp.html
 
-The editor opens in a Chromium window at ``http://localhost:8080``.
+The editor opens in the browser. It shows the same machine in two ways, side by side or one at a time; what is selected,
+edited or running in one is so in the other. On a narrow screen the panel lies over the views, on a phone they are
+chosen at the bottom.
 
-Canvas
+Drawing
+=======
+
+States are boxes inside of each other. ``s`` puts a state where the mouse is, ``i`` an initial state, ``t`` draws a
+transition from border to border: every click is a corner, ``Space`` turns the corner, ``Backspace`` takes one back.
+A state lies inside of the one that its upper left corner is in. ``d`` deletes. Drag the paper to move it,
+``Ctrl`` and the wheel zoom, ``f`` shows all.
+
+Linear
 ======
 
-The central drawing area renders states as rounded rectangles and
-transitions as directional arrows.  Operations:
+The `linear statechart notation <https://www.state-machine.com/linear-statechart-notation/>`_ of Quantum Leaps: an
+outline with one row for a state, an action or an event, and the transitions as links at the right.
 
-.. list-table::
-   :widths: 25 75
-   :header-rows: 1
+* ``F2`` writes in the row, ``s`` adds a state after it, ``Shift+S`` one inside, ``t`` a transition, ``e`` an event that is
+  handled inside, ``c`` another branch for the same event with a guard.
+* Drag an arrow to another state. Where there is none, the event becomes internal; the small square of an internal event
+  can be dragged to a state as well.
+* ``Tab`` moves a state into the one before it, ``Shift+Tab`` out of its state, ``Alt`` and the arrows move rows.
 
-   * - Action
-     - Description
-   * - Click + Drag
-     - Move a state.
-   * - Double-click state
-     - Edit state name and entry/exit actions.
-   * - Right-click state
-     - Context menu — add child state, delete.
-   * - Click + Drag between states
-     - Create a transition arrow.
-   * - Double-click transition
-     - Edit label (``signal [guard] / action``).
+Edits here keep the drawing in order: what was drawn by hand stays where it is, its surroundings make room.
 
-Transition Labels
-==================
-
-Labels follow UML syntax:
+Labels
+======
 
 .. code-block:: text
 
-   signal [guard] / action
+   SIGNAL [guard()]/ action()
+   SIGNAL [guard(LIMIT)]/ {first(); second(3)}
+   [guard()]/ action()
 
-* **signal** — Event name (e.g. ``SIG_BUTTON``).
-* **guard** — Optional boolean expression in brackets.
-* **action** — Optional semicolon-separated list of actions.
+A state's text has the same lines, and ``entry/``, ``exit/`` and ``init/``. A label without a signal is tried after every
+event. A state whose name is a call, like ``s_history()``, stands for the state that this function returns.
 
-Examples::
+Panel
+=====
 
-   SIG_TIMEOUT / led_off();
-   SIG_DATA [len > 0] / process(); ack();
-
-Sidebar
-========
-
-* **File** — Open / Save ``.chsm`` JSON model files.
-* **Generate** — Trigger code generation for selected languages.
-* **Settings** — Theme selection, grid toggle, snap-to-grid.
-* **Debug** — Connect to the TCP debug channel (see :ref:`debug_channel`).
-
-Themes
-======
-
-Three built-in themes are available under ``web/themes/``:
-
-* ``default.css`` — Light theme.
-* ``solarized_light.css`` — Solarized Light.
-* ``solarized_dark.css`` — Solarized Dark.
-
-Select a theme from the sidebar **Settings** panel.
-
-Model Format
-============
-
-The editor serialises state machines as JSON.  The top-level structure:
-
-.. code-block:: text
-
-   {
-     "name": "my_hsm",
-     "states": [ ... ],
-     "transitions": [ ... ],
-     "settings": { ... }
-   }
-
-Each **state** contains:
-
-* ``name``, ``id``, ``parent_id``
-* ``entry``, ``exit`` — Action function names.
-* ``x``, ``y``, ``w``, ``h`` — Canvas geometry.
-
-Each **transition** contains:
-
-* ``source_id``, ``target_id``
-* ``signal``, ``guard``, ``actions``
-* Waypoint coordinates for routing.
+* **Edit**: the selected state or transition; functions, what they do in C and what they are for; the machine's variables.
+* **Check**: what is wrong, with a way to it.
+* **Simulate**: send events, answer guards, see states, variables and calls. Functions with C run it.
+* **Code**: the files in ten languages; write them, or run the jobs of the project.
+* **Debug**: states of a running program (:ref:`debug_channel`).

@@ -14,24 +14,15 @@ from PyInstaller.building.build_main import Analysis, PYZ, EXE, COLLECT
 spec_dir   = os.path.dirname(os.path.abspath(SPECPATH)) if 'SPECPATH' in dir() else os.path.dirname(os.path.abspath(__file__))
 gui_react  = Path(spec_dir).parent.resolve() if Path(spec_dir).name == 'backend' else Path(spec_dir).resolve()
 backend    = gui_react / 'backend'
-gui        = gui_react.parent / 'gui'
+package    = gui_react.parent / 'chsm'
 frontend   = gui_react / 'frontend'
 
-# Collect all c_gen/, templates, and the gui helper modules that server.py imports
 datas = [
-    # React build (served by FastAPI static mount)
-    (str(frontend / 'dist'),       'frontend/dist'),
-    # c_gen package (generators, templates, Jinja2 templates)
-    (str(gui / 'c_gen'),           'c_gen'),
-    # gui web assets needed by _save_html()
-    (str(gui / 'web' / 'drawing.css'),         'web'),
-    (str(gui / 'web' / 'themes'),              'web/themes'),
+    (str(frontend / 'dist'), 'frontend/dist'),        # React build (served by FastAPI static mount)
+    (str(package / 'templates'), 'chsm/templates'),
+    (str(package / 'web'), 'chsm/web'),
+    (str(package / 'module_template'), 'chsm/module_template'),
 ]
-
-# Add c_gen/templates directory explicitly
-templates_dir = gui / 'c_gen' / 'templates'
-if templates_dir.exists():
-    datas.append((str(templates_dir), 'c_gen/templates'))
 
 hidden_imports = [
     'uvicorn',
@@ -60,7 +51,7 @@ hidden_imports = [
 
 a = Analysis(
     [str(backend / 'server_entry.py')],
-    pathex=[str(gui), str(backend)],
+    pathex=[str(gui_react.parent), str(backend)],
     binaries=[],
     datas=datas,
     hiddenimports=hidden_imports,

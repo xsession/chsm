@@ -32,27 +32,13 @@ BACKEND_DIR = Path(__file__).parent.resolve()
 # When running from a PyInstaller bundle, resources are in sys._MEIPASS
 _MEIPASS = getattr(sys, '_MEIPASS', None)
 if _MEIPASS:
-    _bundle = Path(_MEIPASS)
-    GUI_DIR = _bundle  # c_gen/ etc. are packed relative to bundle root
-    C_GEN_DIR = _bundle / "c_gen"
-    TEMPLATE_DIR = C_GEN_DIR / "templates"
-    WEB_DIR = _bundle / "web"
-    REACT_DIST_OVERRIDE = _bundle / "frontend" / "dist"
+    REACT_DIST_OVERRIDE = Path(_MEIPASS) / "frontend" / "dist"
 else:
-    GUI_DIR = (BACKEND_DIR / ".." / ".." / "gui").resolve()
-    C_GEN_DIR = GUI_DIR / "c_gen"
-    TEMPLATE_DIR = C_GEN_DIR / "templates"
-    WEB_DIR = GUI_DIR / "web"
     REACT_DIST_OVERRIDE = None
+    sys.path.insert(0, str(BACKEND_DIR.parent.parent))      # the chsm package of this repository
 
-# Add gui/ to sys.path so existing generators import cleanly
-sys.path.insert(0, str(GUI_DIR))
-
-from c_gen import StateMachine
-try:
-    import module_generator
-except ImportError:
-    module_generator = None
+from chsm import drawing, newmodule                          # noqa: E402
+from chsm.project import Project, generate, save             # noqa: E402
 
 # ── Logging ────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -279,64 +265,12 @@ class OpenResponse(BaseModel):
     filepath: str
 
 
-def _load_default_model() -> dict:
-    with open(TEMPLATE_DIR / "model.json") as f:
-        return json.load(f)
-
-
-def _extract_model_from_html(html_path: Path) -> Optional[dict]:
-    if not html_path.exists():
-        return None
-    content = html_path.read_text(encoding="utf-8", errors="replace")
-    m = re.search(r"<pre id='chsm-json-data'>\n(?P<json>.+)</pre>", content, re.DOTALL)
-    if not m:
-        return None
-    try:
-        return json.loads(m.group("json"))
-    except json.JSONDecodeError:
-        return None
-
-
-def _save_html(html_path: Path, svg: str, json_data: str):
-    template_html = TEMPLATE_DIR / "template.html"
-    drawing_css = WEB_DIR / "drawing.css"
-    drawing_js = TEMPLATE_DIR / "wheel.js"
-    theme_css = WEB_DIR / "themes" / "default.css"
-
-    for p in (template_html, drawing_css, drawing_js, theme_css):
-        if not p.exists():
-            raise FileNotFoundError(f"Missing: {p}")
-
-    template = template_html.read_text()
-    css = drawing_css.read_text()
-    js = drawing_js.read_text()
-    theme = theme_css.read_text()
-    output = template.format(style=css, theme_style=theme, drawing=svg, json_data=json_data, script=js)
-    html_path.parent.mkdir(parents=True, exist_ok=True)
-    html_path.write_text(output, encoding="utf-8")
-
-
-def _find_settings(start_dir: Path, stem: Optional[str] = None) -> dict:
-    """Walk up from start_dir looking for .chsm/settings.json or .chsm/<stem>.json."""
-    for parent in [start_dir] + list(start_dir.parents):
-        if stem:
-            p = parent / ".chsm" / f"{stem}.json"
-            if p.exists():
-                with open(p) as f:
-                    return json.load(f)
-        p = parent / ".chsm" / "settings.json"
-        if p.exists():
-            with open(p) as f:
-                return json.load(f)
-    return {}
-
-
 @app.post("/api/save")
 async def api_save(req: SaveRequest):
     try:
         filepath = Path(req.filepath)
         if filepath.suffix == ".html":
-            _save_html(filepath, req.svg, json.dumps(req.model))
+            drawing.write(filepath, drawing.complete(req.model), req.svg)
         else:
             filepath.parent.mkdir(parents=True, exist_ok=True)
             filepath.write_text(json.dumps(req.model, indent=2), encoding="utf-8")
@@ -356,39 +290,14 @@ async def api_open(filepath: str = ""):
     if not p.exists():
         return JSONResponse({"ok": False, "error": f"File not found: {filepath}"}, status_code=404)
 
-    if p.suffix == ".h":
-        # Derive paths the same way as the Eel backend
-        default_cfg = json.loads((TEMPLATE_DIR / "settings.json").read_text())
-        user_cfg = _find_settings(p.parent, p.stem)
-        file_cfg = user_cfg.get(p.name, {})
-        src_dir = user_cfg.get("src_dir", default_cfg.get("src_dir", "../src"))
-        doc_dir = user_cfg.get("doc_dir", default_cfg.get("doc_dir", "../doc"))
-
-        html_name = file_cfg.get("machine_html", p.stem + ".html")
-        html_path = (p.parent / doc_dir / html_name).resolve()
-
-        model = _extract_model_from_html(html_path)
-        if model is None:
-            model = _load_default_model()
-            # Try to extract top state name from .h
-            h_content = p.read_text(errors="replace")
-            m = TOP_STATE_RE.search(h_content)
-            if m:
-                model["states"]["__top__"]["title"] = m.group("top_func")
-            else:
-                model["states"]["__top__"]["title"] = f"{p.stem}__top__"
-
-        return {"ok": True, "model": model, "filename": p.name, "filepath": str(p),
-                "html_path": str(html_path), "src_dir": src_dir, "doc_dir": doc_dir,
-                "file_cfg": file_cfg}
-
-    elif p.suffix == ".html":
-        model = _extract_model_from_html(p)
-        if model is None:
-            return JSONResponse({"ok": False, "error": "No JSON data found in HTML"}, status_code=400)
-        return {"ok": True, "model": model, "filename": p.name, "filepath": str(p)}
-
-    return JSONResponse({"ok": False, "error": "Unsupported file type"}, status_code=400)
+    if p.suffix not in (".h", ".html"):
+        return JSONResponse({"ok": False, "error": "Unsupported file type"}, status_code=400)
+    try:
+        project = Project(p)
+        model = drawing.read(p) if p.suffix == ".html" else project.model()
+    except ValueError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+    return {"ok": True, "model": model, "filename": p.name, "filepath": str(p), "html_path": str(project.drawing), "file_cfg": project.entry}
 
 
 # ── Code generation ────────────────────────────────────────────────────
@@ -402,26 +311,13 @@ class CodeGenRequest(BaseModel):
 @app.post("/api/codegen")
 async def api_codegen(req: CodeGenRequest):
     try:
-        h_path = Path(req.h_filepath)
-        default_cfg = json.loads((TEMPLATE_DIR / "settings.json").read_text())
-        user_cfg = _find_settings(h_path.parent, h_path.stem)
-        file_cfg = req.file_cfg or user_cfg.get(h_path.name, {})
-        c_templates = user_cfg.get("templates", default_cfg.get("templates"))
-        src_dir = user_cfg.get("src_dir", default_cfg.get("src_dir", "../src"))
-
-        func_h_name = file_cfg.get("func_h", h_path.stem + "_functions.h")
-        func_h_path = (h_path.parent / func_h_name).resolve()
-        c_name = file_cfg.get("machine_c", h_path.stem + ".c")
-        c_path = (h_path.parent / src_dir / c_name).resolve()
-
-        sm = StateMachine(req.model, h_path, func_h_path.name, c_templates, file_cfg)
-
-        c_path.parent.mkdir(parents=True, exist_ok=True)
-        c_path.write_text(str(sm.ast), encoding="utf-8")
-        func_h_path.write_text(str(sm.h_ast), encoding="utf-8")
-
-        log.info("Code generated: %s, %s", c_path.name, func_h_path.name)
-        return {"ok": True, "c_file": str(c_path), "h_file": str(func_h_path)}
+        path = Path(req.h_filepath)
+        project = Project(path)
+        # the jobs of the project; without any: plain C beside the file
+        written = project.run(req.model) if project.jobs else save(generate(req.model, path.stem), path.parent, "c", path.stem)
+        names = {w.suffix: str(w) for w in reversed(written)}
+        log.info("Code generated: %s", ", ".join(w.name for w in written))
+        return {"ok": True, "files": [str(w) for w in written], "c_file": names.get(".c", ""), "h_file": names.get(".h", "")}
     except Exception as e:
         log.exception("Code generation failed")
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
@@ -445,16 +341,14 @@ class ModuleGenRequest(BaseModel):
 
 @app.post("/api/new-module")
 async def api_new_module(req: ModuleGenRequest):
-    if module_generator is None:
-        return JSONResponse({"ok": False, "error": "module_generator not available"}, status_code=500)
     try:
-        module_generator.generate_module(
-            req.name, req.version, req.description, req.location,
-            req.linked_libs, req.package_name, req.comm_periph,
-            req.device_address, req.author_nick_name,
-            req.author_full_name, req.licence,
+        made = newmodule.create(
+            req.location or ".", req.name, version=req.version, description=req.description,
+            module_linked_libs=req.linked_libs, module_package_name=req.package_name, comm_periph=req.comm_periph,
+            address=req.device_address or "0x00", author=req.author_nick_name or "author",
+            full_name=req.author_full_name, licence=req.licence,
         )
-        return {"ok": True}
+        return {"ok": True, "path": str(made)}
     except Exception as e:
         log.exception("Module generation failed")
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)

@@ -64,20 +64,15 @@ Total savings with all three flags: ~86 bytes per HSM system.
 
 == Project Settings
 
-=== `settings.json`
-
-Code generation defaults stored at `gui/c_gen/templates/settings.json`:
+`.chsm/settings.json`, in the folder of a file or above it, lists the jobs that make code for it. Each key is the name of a file; paths are relative to that file.
 
 #table(
-  columns: (1fr, 1fr, 2fr),
-  table.header([*Key*], [*Type*], [*Description*]),
-  [`output_dir`], [string], [Relative path for generated files.],
-  [`language`], [string], [Default target: `c`, `python`, `js`, `java`, `vhdl`.],
-  [`indent`], [int], [Indentation width (spaces).],
-  [`line_ending`], [string], [`lf` or `crlf`.],
-  [`header_guard_style`], [string], [`pragma_once` or `ifndef`.],
+  columns: (1fr, 3fr),
+  table.header([*Key of a job*], [*Meaning*]),
+  [`output`], [the file to write],
+  [`template`], [one of `chsm/templates`, or a file in the `.chsm` folder],
+  [`template_params`], [whatever the template uses, as `data.template_params`],
+  [`insert`], [`start_mark` and `end_mark`: write only between these lines of an existing file],
+  [`once`], [write only if the file is not there yet],
+  [`language`], [gives the template `data.machine`, written for one of the languages],
 )
-
-=== Themes
-
-CSS files in `gui/web/themes/`. Create a custom theme by copying `default.css` and editing CSS custom properties (`--bg-primary`, `--accent`, `--state-fill`, etc.).

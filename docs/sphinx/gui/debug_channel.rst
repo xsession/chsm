@@ -16,15 +16,15 @@ Architecture
    sequenceDiagram
      participant FW as Firmware / Sim
      participant TCP as TCP Socket
-     participant BE as chsm_backend.py
+     participant BE as chsm/debug.py
      participant FE as Browser Debug Panel
 
      FW->>TCP: JSON message
      TCP->>BE: DebugServer receives
-     BE->>FE: eel.debug_message(data)
+     BE->>FE: server-sent event
      FE->>FE: Update panel
 
-The ``DebugServer`` class in ``chsm_backend.py`` listens on a
+The ``DebugServer`` class in ``chsm/debug.py`` listens on a
 configurable TCP port (default **9999**).  Each line received is a
 JSON-encoded debug message.
 

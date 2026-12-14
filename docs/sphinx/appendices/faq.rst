@@ -51,22 +51,22 @@ Code Generation
    your function bodies are preserved.
 
 **How do I add a new target language?**
-   1. Create a ``gui/<lang>_gen/`` directory.
-   2. Write a ``render.py`` with a ``render(ast)`` function.
-   3. Add a Jinja2 ``.j2`` template.
-   4. Register the language in the editor's Generate menu.
+   1. Write a Jinja template in ``chsm/templates/``.
+   2. Add the language to ``LANGUAGES`` in ``chsm/languages.py`` (types, words that cannot be names).
+   3. Add a target to ``TARGETS`` in ``chsm/project.py``; the editor and the command line list it.
+   4. Add it to ``tests/test_languages.py``, which compares it with the simulation.
 
 GUI
 ====
 
 **The editor window doesn't open.**
-   Ensure Chromium or Chrome is installed.  Eel requires a Chromium-based
-   browser.  Alternatively, set ``eel.start(..., mode='default')`` to
-   use the system default browser.
+   ``chsm`` prints the address of the editor; open it in any current browser.
 
 **Can I run the editor headless for CI?**
    Use the code-generation modules directly from Python without the GUI:
 
    .. code-block:: bash
 
-      python -m gui.c_gen.hsm.sm model.json --output build/gen/
+      chsm generate lamp.html -t rust -o src/
+      chsm run inc/lamp.h        # the jobs of .chsm/settings.json
+      chsm check doc/*.html

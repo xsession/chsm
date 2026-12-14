@@ -14,9 +14,6 @@ jobs:
       with:
         submodules: recursive
 
-    - name: List out the directory
-      run: tree ${{ github.workspace }}
-      
     - name: Check cmake version
       run: cmake --version
 
@@ -32,7 +29,7 @@ jobs:
       uses: tlylt/install-graphviz@v1.0.0
       
     - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -S ${{github.workspace}} -DCHSM_BUILD_TESTS=ON
+      run: cmake -B ${{github.workspace}}/build -S ${{github.workspace}}/languages/c -DCHSM_BUILD_TESTS=ON
 
     - name: Build
       # Build your program with the given configuration
