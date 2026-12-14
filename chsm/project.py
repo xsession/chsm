@@ -161,7 +161,7 @@ def generate(model: dict, name: str, target: str = "c", parameters: dict | None 
         values["include_list"] = ["chsm.h", "cevent.h", "stdbool.h", f"{name}.h"]
     # an action of the machine may have the name that a generated function would get (lamp_init)
     used = {*data["functions"], *data["guards"], *data["choosers"]}
-    taken = any(f"{name}_{part}" in used for part in ("init", "dispatch", "trace", "state_name", "signal_name", "handle"))
+    taken = any(f"{name}_{part}" in used for part in ("init", "dispatch", "trace", "command", "state_name", "signal_name", "handle"))
     values.update(words, api=f"{name}_machine" if taken else name, **(parameters or {}))
     if wanted.language:
         data["machine"] = flat(data, wanted.language)

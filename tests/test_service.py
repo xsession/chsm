@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 import pytest
-from machines import anything
+from machines import anything, build
 
 from chsm import drawing, layout
 from chsm.__main__ import main
@@ -147,4 +147,44 @@ def test_reads_a_serial_port(place):
         heard += [m for m in next(page) if m["type"] == "move"]
     assert heard[1] == {"type": "move", "machine": "lamp", "from": "off", "signal": "SWITCH", "to": "on", "t": 12.5}
     assert service.call("live_send", {"text": "SWITCH"}) == {"sent": True} and os.read(chip, 100).strip() == b"SWITCH"
+    service.close()
+
+
+def test_fire():
+    """A click takes a transition, whatever its guard says; only one that leaves the present state."""
+    service = Service()
+    model = build({"a": ("", ["entry/ hi()"]), "*a": ("a", []), "b": ("a", []), "c": ("", []), "*": ("", [])},
+                  [("*", "a", ""), ("*a", "b", ""), ("a", "c", "GO [never()]/ act()"), ("c", "a", "BACK"), ("b", "c", "[later()]")])
+    ways = {t["label"]: key for key, t in model["transitions"].items()}
+    run = service.call("simulate", {"model": model})
+    assert run["state"] == "b" and run["ways"] == {ways["GO [never()]/ act()"]: "GO", ways["[later()]"]: ""}
+    assert service.call("send", {"id": run["id"], "signal": "GO"})["state"] == "b"                # the guard says no
+    with pytest.raises(ServiceError, match="cannot be taken from b"):
+        service.call("fire", {"id": run["id"], "transition": ways["BACK"]})
+    there = service.call("fire", {"id": run["id"], "transition": ways["GO [never()]/ act()"]})
+    assert there["state"] == "c" and there["transition"] == ways["GO [never()]/ act()"] and {"act"} <= {e["name"] for e in there["log"]}
+    assert service.call("fire", {"id": run["id"], "transition": ways["BACK"]})["state"] == "b"
+    assert service.call("fire", {"id": run["id"], "transition": ways["[later()]"]})["state"] == "c"
+
+
+def test_debugger():
+    """What vscode-debug/ tells, and what a click sends back."""
+    from chsm.live import value
+    assert [value(t) for t in ("LAMP_STATE_ON", "lamp::State::On", "1 '\\001'", "(void *) 0x8000155 <lamp_s_on+1>", "{int (void)} 0x155 <on>", "<optimized out>")] == [
+        {"type": "value", "name": "LAMP_STATE_ON"}, {"type": "value", "name": "On"}, {"type": "value", "value": 1},
+        {"type": "value", "name": "lamp_s_on"}, {"type": "value", "name": "on"}, {}]
+    service = Service()
+    assert service.call("live_feed", {"messages": []}) == {"live": 0}
+    service.call("live_start", {"source": "debugger"})
+    events = service.events()
+    assert next(events)[0]["connected"] is False
+    begun = service.call("live_feed", {"t": 2.5, "running": False, "messages": [{"type": "read", "machine": "lamp", "text": "LAMP_STATE_ON"}, {"type": "text", "text": "@lamp on SWITCH off", "machine": "l1"}]})
+    status, read, move = next(events)
+    assert status["connected"] and status["now"] == 2.5 and read == {"t": 2.5, "type": "value", "machine": "lamp", "name": "LAMP_STATE_ON"}
+    assert move["machine"] == "l1" and move["to"] == "off"
+    assert service.call("live_send", {"text": "@lamp SWITCH"}) == {"sent": True}
+    assert service.call("live_feed", {"messages": []}) == {"live": begun["live"], "send": ["@lamp SWITCH"]}
+    service.call("live_feed", {"messages": [], "t": 3, "running": True, "ended": True})
+    assert service.live.clock() == 3
+    events.close()
     service.close()

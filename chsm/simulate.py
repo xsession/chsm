@@ -157,6 +157,25 @@ class Simulator:
                 return True
         return known is not None
 
+    def ways(self) -> dict[str, str]:
+        """The transitions that can be taken from here, with their signals; "" is what is tried after every event."""
+        if not self.current:
+            return {}
+        state = self.data["states"][self.current]
+        found = [("", g) for g in state["guards"].values()] + [(s, g) for s, x in state["signals"].items() for g in x["guards"].values()]
+        return {g["transition"]: signal for signal, g in found if g.get("transition")}
+
+    def fire(self, transition: str) -> None:
+        """Takes one transition, whatever its guard says."""
+        signal = self.ways().get(transition)
+        if signal is None:
+            raise SimulationError("this transition cannot be taken from " + (self.data["states"][self.current]["title"] if self.current else "here"))
+        state = self.data["states"][self.current]
+        self.steps, self.last = 0, ""
+        self.log.append({"kind": "signal", "name": signal or "-", "forced": True})
+        guards = state["signals"][signal]["guards"] if signal else state["guards"]
+        self._go(next(g for g in guards.values() if g.get("transition") == transition))
+
     def enabled(self) -> list[str]:
         """The signals that the present state handles."""
         return sorted(self.data["states"][self.current]["signals"]) if self.current else []
@@ -164,7 +183,7 @@ class Simulator:
     def view(self) -> dict[str, Any]:
         state = self.data["states"].get(self.current, {})
         return {"active": self.active(), "state": state.get("title", ""), "transition": self.last, "signals": self.signals,
-                "enabled": self.enabled(), "guards": self.guards, "answers": self.answers,
+                "enabled": self.enabled(), "ways": self.ways(), "guards": self.guards, "answers": self.answers,
                 "variables": {k: _plain(v) for k, v in self.variables.items()}, "log": self.log[-200:]}
 
 

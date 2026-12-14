@@ -81,14 +81,20 @@ export class Trail {
 	}
 }
 
+/** The state that a name in a program stands for: LAMP_STATE_OFF and lamp_s_off are "off". */
+function named(name, titles) {
+	const plain = (text) => text.replace(/\W+/g, '_').toLowerCase(), at = `_${plain(name)}`;
+	return [...titles].sort((a, b) => b.length - a.length).find((title) => at.endsWith(`_${plain(title)}`));
+}
+
 /** What a message of chsm/live.py says about a drawing: {to, from, signal} with the names of states, or null. */
 export function reading(message, map, known) {
 	const { type } = message;
 	if (type === 'move') return known(message.to) ? { to: message.to, from: known(message.from) ? message.from : '-', signal: message.signal } : null;
 	if (type === 'state') { const to = (message.active || []).find((name) => map.numbers.includes(name)); return to ? { to } : null; }
-	if (type === 'value') { const to = message.name ? map.numbers.find((n) => message.name === n || message.name.endsWith(`_${n}`)) : map.numbers[message.value]; return to ? { to } : null; }
+	if (type === 'value') { const to = message.name ? named(message.name, map.numbers) : map.numbers[message.value]; return to ? { to } : null; }
 	if (type === 'handled') {                              // the log of the CRF templates: only what was handled, and where
-		const at = [...map.numbers].sort((a, b) => b.length - a.length).find((n) => message.in === n || message.in.endsWith(`_${n}`));
+		const at = named(message.in, map.numbers);
 		if (!at) return null;
 		const ways = Object.keys(map.moves).filter((key) => key.startsWith(`${at} ${message.signal} `) && !key.endsWith('?'));
 		return ways.length === 1 ? { from: at, signal: message.signal, to: ways[0].split(' ')[2] } : { to: at };

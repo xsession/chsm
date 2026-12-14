@@ -1,0 +1,52 @@
+{
+  "name": "chsm-debug",
+  "displayName": "CHSM: state machines in a debug session",
+  "description": "Shows where the state machines of the program are while you debug it: the state, the movement, a heat map. For cortex-debug and other debuggers.",
+  "version": "0.1.0",
+  "publisher": "xsession",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "repository": { "type": "git", "url": "https://github.com/xsession/chsm.git", "directory": "vscode-debug" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Debuggers", "Visualization"],
+  "keywords": ["cortex-debug", "state machine", "statechart", "embedded", "gdb"],
+  "main": "./extension.js",
+  "activationEvents": ["onDebug"],
+  "contributes": {
+    "commands": [
+      { "command": "chsm.debug.follow", "title": "Follow a State Machine…", "category": "CHSM", "icon": "$(type-hierarchy-sub)" },
+      { "command": "chsm.debug.show", "title": "Show the Followed State Machines", "category": "CHSM" }
+    ],
+    "menus": {
+      "view/title": [{ "command": "chsm.debug.follow", "when": "view == workbench.debug.callStackView && inDebugMode", "group": "navigation" }]
+    },
+    "configuration": {
+      "title": "CHSM: debug sessions",
+      "properties": {
+        "chsm.debug.machines": {
+          "type": "array",
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "The state machines to follow in every debug session.",
+          "items": {
+            "type": "object",
+            "required": ["drawing", "variable"],
+            "additionalProperties": false,
+            "properties": {
+              "drawing": { "type": "string", "description": "The drawing (.html) of the machine; ${workspaceFolder} and paths relative to it work." },
+              "variable": { "type": "string", "description": "The variable that is the machine, as the debugger names it: oven, 'main.c'::oven, motors[1]." },
+              "name": { "type": "string", "description": "Its name in the display; default: the variable." },
+              "state": { "type": "string", "description": "The expression with its state; default: <variable>.state" },
+              "watch": { "type": "array", "items": { "type": "string" }, "description": "More expressions to show beside it." },
+              "dispatch": { "type": "string", "description": "What a click on a transition calls while the program is paused; default: <drawing>_dispatch(&<variable>, <DRAWING>_%s), with the signal for %s." },
+              "trace": { "type": "string", "description": "host:port with the text of the program (an emulated UART of Renode, RTT of OpenOCD) that has a line \"@oven off TOAST toasting\" for each event. Then every event is seen, with its signal, and the variable is not read." }
+            }
+          }
+        },
+        "chsm.debug.period": { "scope": "resource", "type": "number", "default": 50, "minimum": 10, "markdownDescription": "How often the state is read while the program runs, in ms. cortex-debug needs `\"liveWatch\": {\"enabled\": true}` in `launch.json` for that." },
+        "chsm.debug.python": { "scope": "resource", "type": "string", "default": "", "description": "Python 3.10 or newer with jinja2, which runs CHSM; default: python3, on Windows python." },
+        "chsm.debug.home": { "scope": "resource", "type": "string", "default": "", "description": "The folder of the CHSM repository; default: the one that this extension is in, else CHSM as it is installed in Python." }
+      }
+    }
+  },
+  "scripts": { "test": "node --test" }
+}

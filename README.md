@@ -53,6 +53,7 @@ chsm new my_module                      # a CRF module with a drawing and a unit
 | `chsm/` | the editor, checks, simulation and code generators |
 | `chsm/templates/` | one Jinja template per language; a new language is a template, an entry in `languages.py` and a target in `project.py` |
 | `languages/c/` | the CRF library and modules built on it |
+| `vscode-debug/` | VS Code: the machine beside the code in cortex-debug sessions |
 | `gui_react/` | the desktop program; its server uses the same package |
 | `tests/` | `python -m pytest` (languages without a compiler on the PC are skipped) |
 

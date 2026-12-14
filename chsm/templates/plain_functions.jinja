@@ -29,10 +29,11 @@
 {% endfor %}
 {% endmacro %}
 
-#ifdef {{ p.NAME }}_TRACE
+#if defined({{ p.NAME }}_TRACE) && !defined({{ p.NAME }}_TRACE_OWN)
 #include <stdio.h>
 
-/* One line for each event, wherever this program writes its text: a serial port, a socket. CHSM reads it there. */
+/* One line for each event, wherever this program writes its text: a serial port, a socket. CHSM reads it there.
+ * With {{ p.NAME }}_TRACE_OWN, {{ p.api }}_trace() is the program's own. */
 void {{ p.api }}_trace(const char *from, const char *signal, const char *to)
 {
     printf("@{{ p.name }} %s %s %s\n", from, signal, to);

@@ -44,6 +44,7 @@ const char *{{ p.api }}_state_name({{ p.name }}_state_t state);
 
 #ifdef {{ p.NAME }}_TRACE                                        /* compile with -D{{ p.NAME }}_TRACE to see the machine live in CHSM */
 void {{ p.api }}_trace(const char *from, const char *signal, const char *to);    /* after every event */
+bool {{ p.api }}_command({{ p.name }}_t *self, const char *line);          /* a line "@{{ p.name }} SIGNAL" is that event; whether it was one */
 #endif
 
 /* Written by you: {{ p.name }}_functions.c */

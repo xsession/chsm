@@ -16,7 +16,7 @@ import jinja2
 from . import __version__, cexpr, convert, drawing, edit, newmodule, qmodel
 from .check import check
 from .hsm import ParserException, StateMachineException
-from .live import SOURCES, Serial, Source, moves
+from .live import SOURCES, Debugger, Serial, Source, moves
 from .project import TARGETS, Project, ProjectError, generate, identifier, machine, save
 from .simulate import SimulationError, Simulator
 
@@ -157,6 +157,14 @@ class Service:
             simulator.send(signal)
         return {"id": id, **simulator.view()}
 
+    def do_fire(self, id: str, transition: str, answers: dict | None = None) -> dict:               # noqa: A002
+        simulator = self._simulations.get(id)
+        if simulator is None:
+            raise ServiceError("this simulation has ended; start it again")
+        simulator.answers.update(answers or {})
+        simulator.fire(transition)
+        return {"id": id, **simulator.view()}
+
     # a running system --------------------------------------------------------------------------------------------
     def events(self) -> Iterator[list[dict]]:
         """What the running system reports, in lists, while anybody listens; an empty list when there is nothing new.
@@ -222,6 +230,16 @@ class Service:
 
     def do_live_send(self, text: str) -> dict:
         return {"sent": bool(self.live and self.live.send(text))}
+
+    def do_live_feed(self, messages: list[dict], t: float = 0.0, running: bool = True, ended: bool = False) -> dict:
+        """What a debugger saw. ``live`` is 0 while no page follows it, and another number when one begins to: then it
+        is to tell everything once more. ``send``: the events that the page wants in the program, "@lamp SWITCH"."""
+        live = self.live
+        if not isinstance(live, Debugger):
+            return {"live": 0}
+        live.feed(messages, float(t), running, ended)
+        wanted, live.wanted = live.wanted, []
+        return {"live": live.number, "send": wanted}
 
     def do_live_map(self, model: dict) -> dict:
         return moves(machine(model))

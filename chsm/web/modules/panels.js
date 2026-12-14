@@ -135,6 +135,38 @@ export class Panels {
 		this.ran();
 	}
 
+	/** Whether a click takes a transition: then it does not move or split its line. */
+	get firing() { return !!(this.run || (this.live.status && this.armed)); }
+
+	/** The transitions that a click takes now, with their signals: those of the simulation, or of a running system. */
+	get ways() {
+		if (this.run) return this.run.ways;
+		const { trail } = this.editor.overlay, ways = {};
+		if (!this.live.status || !this.armed || !trail?.leaf) return ways;
+		for (const [key, list] of Object.entries(trail.map.moves)) { const [from, signal] = key.split(' '); if (from === trail.leaf && signal) for (const id of list) ways[id] = signal; }
+		return ways;
+	}
+
+	/** A click on a transition, or on a row of the outline with a signal but no arrow. Whether it was more than a selection. */
+	clicked({ transition, signal, state }) {
+		const { run, live, editor } = this, { ways } = this, leaf = editor.model.data.states[editor.running.active[0]]?.title;
+		if (!leaf || (!run && !this.armed)) return false;
+		if (transition ? !(transition in ways) : !signal || !editor.running.active.includes(state)) {
+			if (transition) editor.say(`The machine is in ${leaf}: this transition does not leave from there`);
+			return false;
+		}
+		editor.guard(async () => {
+			if (run) {
+				this.run = transition ? await call('fire', { id: run.id, transition, answers: this.answers }) : await call('send', { id: run.id, signal, answers: this.answers });
+				this.ran();
+				return;
+			}
+			const { sent } = await call('live_send', { text: `@${live.machine || editor.name} ${transition ? ways[transition] : signal}` });
+			if (!sent) editor.say('This connection can only read. Events need a program that reads its serial port, or a debug session.', true);
+		});
+		return true;
+	}
+
 	stop() {
 		this.run = null;
 		this.untrack();
@@ -167,7 +199,7 @@ export class Panels {
 		const variables = Object.entries(run.variables);
 		box.replaceChildren(...[h('div.line', {}, h('button', { onclick: go(() => this.begin()) }, 'Start again'), h('button', { onclick: () => this.stop() }, 'Stop')),
 			h('div.path', {}, titles.map((t) => h('span', {}, t))),
-			h('h3', {}, 'Send an event'), h('div.signals', {}, run.signals.map((s) => h(`button${run.enabled.includes(s) ? '' : '.off'}`,
+			h('p', {}, 'Click on a transition to take it, whatever its guard says. The ones that can be taken now stand out.'), h('h3', {}, 'Send an event'), h('div.signals', {}, run.signals.map((s) => h(`button${run.enabled.includes(s) ? '' : '.off'}`,
 				{ onclick: go(() => this.send(s)), title: run.enabled.includes(s) ? '' : 'not handled in this state' }, s))),
 			run.guards.length && h('h3', {}, 'Guards answer'), ...run.guards.map((g) => h('label.switch', {}, h('input', { type: 'checkbox', checked: !!this.answers[g],
 				onchange: (e) => { this.answers[g] = e.target.checked; } }), g)),
@@ -214,11 +246,13 @@ export class Panels {
 		const { editor } = this, map = await call('live_map', { model: editor.model.data });
 		this.titles = new Map(Object.entries(editor.model.data.states).filter(([, s]) => s.type === 'normal').map(([id, s]) => [s.title, id]));
 		editor.overlay.follow(new Trail(map));
+		this.drawn = editor.text();
 		return editor.overlay.trail;
 	}
 
 	/** The drawing has changed: a simulation ends; a running system goes on and is read with the new drawing. */
 	halt() {
+		if (this.editor.text() === this.drawn) return;     // only touched
 		if (this.live.status) { this.editor.guard(() => this.track()); return; }
 		if (!this.run && !this.editor.overlay.trail) return;
 		this.run = null;
@@ -238,6 +272,21 @@ export class Panels {
 		editor.mark();
 	}
 
+	/** Connects to a running system; a host program may call it too, for one ``machine`` of those that report. */
+	async follow(name, options = {}, machine = '') {
+		const { live } = this;
+		live.source = name;
+		this.armed = false;                                // it acts on a real system: to be allowed each time
+		localStorage.setItem('chsm.source', name);
+		localStorage.setItem(`chsm.source.${name}`, JSON.stringify(options));
+		this.run = null;
+		await this.track();
+		live.status = await call('live_start', { source: name, options });
+		Object.assign(live, { machine, fixed: !!machine, machines: new Set(), vars: {}, log: [], strange: new Set() });
+		listen((batch) => this.heard(batch));
+		await this.show('live');
+	}
+
 	async live_tab() {
 		const { live, editor } = this, { status } = live, box = $('tab-live');
 		live.offer ??= await call('live_sources');
@@ -252,20 +301,12 @@ export class Panels {
 			inputs[f.name] = h('input', { value: kept[f.name] ?? (f.value || list?.[0] || f.value), placeholder: f.hint, disabled: !!status, spellcheck: 'false', list: list ? `offer-${f.name}` : null });
 			return h('label', {}, f.title, inputs[f.name], list && h('datalist', { id: `offer-${f.name}` }, list.map((v) => h('option', { value: v }))), f.hint && h('p', {}, f.hint));
 		});
-		const begin = async () => {
-			const options = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]));
-			localStorage.setItem(`chsm.source.${name}`, JSON.stringify(options));
-			this.run = null;
-			await this.track();
-			live.status = await call('live_start', { source: name, options });
-			Object.assign(live, { machine: '', machines: new Set(), vars: {}, log: [], strange: new Set() });
-			listen((batch) => this.heard(batch));
-			await this.live_tab();
-		};
+		const begin = () => this.follow(name, Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()])));
 		const end = async () => { silence(); live.status = null; await call('live_stop'); this.untrack(); await this.live_tab(); };
+		const arm = h('label.switch', {}, h('input', { type: 'checkbox', checked: !!this.armed, onchange: (e) => { this.armed = e.target.checked; editor.mark(); } }), 'A click on a transition sends its event to the system');
 		live.now = h('div.now');
 		box.replaceChildren(h('p', {}, 'Shows where a running system is: a real one, or an emulated one. Its program writes a line like ', h('code', {}, '@lamp off SWITCH on'), ' for each event; C code does so with ', h('code', {}, `-D${editor.name.replace(/\W/g, '_').toUpperCase()}_TRACE`), '.'),
-			h('label', {}, 'From', choice), ...ask, h('div.line', {}, h('button.primary', { onclick: () => editor.guard(status ? end : begin) }, status ? 'Disconnect' : 'Connect')), live.now);
+			h('label', {}, 'From', choice), ...ask, h('div.line', {}, h('button.primary', { onclick: () => editor.guard(status ? end : begin) }, status ? 'Disconnect' : 'Connect')), status && arm, live.now);
 		this.live_now();
 	}
 
@@ -278,7 +319,7 @@ export class Panels {
 		const table = [...heat.transitions].sort((a, b) => b[1] - a[1]), name = (id, end) => { const { data } = editor.model; return data.states[data.connectors[data.transitions[id][end]].parent]?.title; };
 		live.now.replaceChildren(...[h(`p.state-of${status.error ? '.error' : status.connected ? '.ok' : ''}`, {}, status.error || (status.connected ? 'Connected' : 'Waits for the system to connect')),
 			status.lost > 0 && h('p', {}, `${status.lost} messages came too fast and are missing.`),
-			live.machines.size > 1 && h('label', {}, 'Machine', (() => { const s = h('select', { onchange: () => { live.machine = s.value; trail.clear(); } }, [...live.machines].map((m) => h('option', { value: m, selected: m === live.machine }, m))); return s; })()),
+			live.machines.size > 1 && !live.fixed && h('label', {}, 'Machine', (() => { const s = h('select', { onchange: () => { live.machine = s.value; trail.clear(); } }, [...live.machines].map((m) => h('option', { value: m, selected: m === live.machine }, m))); return s; })()),
 			live.strange.size && h('p', {}, `Not in this drawing: ${[...live.strange].slice(0, 5).join(', ')}`),
 			trail.leaf && h('div.path', {}, editor.running.active.map((id) => h('span', {}, editor.model.data.states[id]?.title)).reverse()),
 			trail.leaf && h('p', {}, `${seconds(trail.now - trail.since)} here, ${trail.moves} movements in ${seconds(heat.span)}`),
@@ -299,7 +340,7 @@ export class Panels {
 			if (m.type === 'status') { live.status = m; continue; }
 			if (m.machine) {
 				live.machines.add(m.machine);
-				if (!live.machine || (live.machine.toLowerCase() !== own && m.machine.toLowerCase() === own)) { if (live.machine && live.machine !== m.machine) trail.clear(); live.machine = m.machine; }
+				if (!live.fixed && (!live.machine || (live.machine.toLowerCase() !== own && m.machine.toLowerCase() === own))) { if (live.machine && live.machine !== m.machine) trail.clear(); live.machine = m.machine; }
 				if (m.machine !== live.machine) continue;
 			}
 			if (m.type === 'variables') live.vars = m.vars || {};
@@ -307,8 +348,10 @@ export class Panels {
 			else if (m.type === 'event') live.log.push(`${m.name} ${m.data ?? ''}`);
 			const found = reading(m, trail.map, known);
 			if (!found) { if (m.type === 'move' && live.strange.size < 20) live.strange.add(m.to); continue; }
-			const ids = trail.move(m.t ?? trail.now, found.to, found);
-			if (found.signal && found.signal !== '-') live.log.push(`${seconds(m.t ?? trail.now)}  ${found.signal}  ${found.from === found.to || !found.from ? found.to : `${found.from} → ${found.to}`}`);
+			const was = trail.leaf, ids = trail.move(m.t ?? trail.now, found.to, found);
+			const at = seconds(m.t ?? trail.now);
+			if (found.signal && found.signal !== '-') live.log.push(`${at}  ${found.signal}  ${found.from === found.to || !found.from ? found.to : `${found.from} → ${found.to}`}`);
+			else if (found.to !== was) live.log.push(`${at}  ${was ? `${was} → ` : ''}${found.to}`);
 			if (ids.length) { [last] = ids; if (went.size < 8) went.add(last); }
 		}
 		if (live.status.now !== undefined) trail.tick(live.status.now);       // after the events: it is later than they are

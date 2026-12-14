@@ -3,6 +3,7 @@
 One line of text per event is enough; other text between the lines does no harm:
 
     @lamp off SWITCH on            machine, state before, signal, state after; a fifth word is the time in seconds
+    @lamp SWITCH                   to the machine: handle this event (the generated lamp_command() does)
     @lamp - - off                  it began; "-" also stands for a signal that is not known
 
 Understood as well: lines of JSON, {"type": "state", "active": ["off"]}, {"type": "variables", "vars": {...}},
@@ -14,6 +15,7 @@ A host program can add sources of its own to ``Service.sources``.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import socket
@@ -90,7 +92,7 @@ class Source:
         def run() -> None:
             try:
                 work()
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, TypeError) as error:     # TypeError: a serial port closed while it is read
                 if not self.stopped.is_set():
                     self.status(connected=False, error=str(error))
         threading.Thread(target=run, daemon=True, name=f"chsm live: {self.title}").start()
@@ -250,7 +252,49 @@ class OpenOcd(Source):
         _close(self._socket)
 
 
-SOURCES: dict[str, type[Source]] = {"serial": Serial, "connect": Connect, "listen": Listen, "openocd": OpenOcd}
+class Debugger(Source):
+    """A debugger that follows the program tells what it reads (``Service.do_live_feed``); vscode-debug/ does. The time is
+    that of the program: it stands still while the program does."""
+    title = "Debug session in VS Code (cortex-debug)"
+    _count = itertools.count(1)
+
+    def start(self) -> None:
+        self.number, self._at, self._since = next(self._count), 0.0, None
+        self.wanted: list[str] = []
+        self.status(connected=False)
+
+    def clock(self) -> float:
+        return self._at + (time.monotonic() - self._since if self._since is not None else 0.0)
+
+    def send(self, text: str) -> bool:
+        self.wanted.append(text)
+        return True
+
+    def feed(self, messages: list[dict[str, Any]], at: float, running: bool, ended: bool) -> None:
+        self.status(connected=not ended)
+        for message in messages:
+            if message.get("type") == "read":              # {"machine", "text"}: how the debugger shows the state
+                message = {"machine": message.get("machine", ""), **value(str(message.get("text", "")))}
+            elif message.get("type") == "text":
+                message = {**(parse(str(message.get("text", ""))) or {}), **({"machine": message["machine"]} if message.get("machine") else {})}
+            if message and message.get("type"):
+                self.report({"t": at, **message})
+        self._at, self._since = at, time.monotonic() if running and not ended else None
+
+
+def value(text: str) -> dict[str, Any]:
+    """The state in a value as GDB or LLDB writes it: ``LAMP_STATE_ON``, ``lamp::State::On``, ``1 '\\001'``, or the address
+    of the function of a state, ``0x8000155 <lamp_s_on>``. Empty when there is none."""
+    if found := re.search(r"<([A-Za-z_][\w.:$]*)(?:\(.*?\))?(?:\+\d+)?>", text):
+        return {"type": "value", "name": found[1].split("::")[-1]}
+    if found := re.match(r"\s*(?:\([^)]*\)\s*)?(0x[0-9a-fA-F]+|\d+)\b", text):
+        return {"type": "value", "value": int(found[1], 0)}
+    if found := re.fullmatch(r"\s*(?:\w+::)*([A-Za-z_]\w*)\s*", text):
+        return {"type": "value", "name": found[1]}
+    return {}
+
+
+SOURCES: dict[str, type[Source]] = {"serial": Serial, "connect": Connect, "listen": Listen, "openocd": OpenOcd, "debugger": Debugger}
 
 
 class Memory:

@@ -281,13 +281,14 @@ def test_c_reports_where_it_is(tmp_path):
     save(generate(model, "lamp", "c"), tmp_path)
     (tmp_path / "main.c").write_text("""#include "lamp.h"
 lamp_t lamp;
-int main(void) { lamp_machine_init(&lamp); lamp_machine_dispatch(&lamp, LAMP_SWITCH); lamp_machine_dispatch(&lamp, LAMP_TICK); lamp_machine_dispatch(&lamp, LAMP_SWITCH); return 0; }
+int main(void) { lamp_machine_init(&lamp); lamp_machine_dispatch(&lamp, LAMP_SWITCH); lamp_machine_dispatch(&lamp, LAMP_TICK); lamp_machine_dispatch(&lamp, LAMP_SWITCH);
+  return lamp_machine_command(&lamp, "@lamp SWITCH\\r") && !lamp_machine_command(&lamp, "@lamp SWITCHES") && !lamp_machine_command(&lamp, "@lam") ? 0 : 1; }
 """)
     text = run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-DLAMP_TRACE", "-o", "lamp", "main.c", "lamp.c", "lamp_functions.c"], tmp_path) or run(["./lamp"], tmp_path)
-    assert text.splitlines() == ["@lamp - - off", "@lamp off SWITCH on", "@lamp on TICK on", "@lamp on SWITCH off"]
+    assert text.splitlines() == ["@lamp - - off", "@lamp off SWITCH on", "@lamp on TICK on", "@lamp on SWITCH off", "@lamp off SWITCH on"]
     known = moves(machine(model))
     assert known["numbers"] == ["off", "on"]
-    assert [f"{m['from']} {m['signal']} {m['to']}" in known["moves"] for m in map(parse, text.splitlines())] == [False, True, False, True]
+    assert [f"{m['from']} {m['signal']} {m['to']}" in known["moves"] for m in map(parse, text.splitlines())] == [False, True, False, True, True]
     place = Memory(str(tmp_path / "lamp"), "lamp")
     assert place.address and place.seen(1) == {"type": "value", "machine": "lamp", "value": 1} and place.seen(1) is None
     place.size = 4                                        # CRF: the value is the address of a function

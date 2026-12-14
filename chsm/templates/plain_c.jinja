@@ -93,6 +93,36 @@ void {{ p.api }}_dispatch({{ p.name }}_t *self, {{ p.name }}_signal_t signal)
 #endif
 }
 
+#ifdef {{ p.NAME }}_TRACE
+bool {{ p.api }}_command({{ p.name }}_t *self, const char *line)
+{
+    static const char own[] = "@{{ p.name }} ";
+    int at = 0, i, n;
+
+    for (; own[at]; at++)
+    {
+        if (line[at] != own[at])
+        {
+            return false;
+        }
+    }
+    for (i = 0; i < (int){{ p.NAME }}_SIGNALS; i++)
+    {
+        const char *name = {{ p.api }}_signal_name(({{ p.name }}_signal_t)i);
+
+        for (n = 0; name[n] && name[n] == line[at + n]; n++)
+        {
+        }
+        if (!name[n] && (unsigned char)line[at + n] <= ' ')
+        {
+            {{ p.api }}_dispatch(self, ({{ p.name }}_signal_t)i);
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 const char *{{ p.api }}_state_name({{ p.name }}_state_t state)
 {
     switch (state)

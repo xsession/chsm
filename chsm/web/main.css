@@ -88,6 +88,10 @@ kbd { font: 11px var(--mono); border: 1px solid var(--border); border-bottom-wid
 #paper .transition_label { paint-order: stroke; stroke: var(--surface); stroke-width: .35px; }
 .state_border_debug_active { stroke: var(--live) !important; opacity: .85 !important; stroke-dasharray: none !important; }
 .transition_handle_taken { stroke: var(--live) !important; opacity: .55; }
+.transition_handle_ready { stroke: var(--live) !important; opacity: .22; cursor: pointer; }
+.transition_handle_ready:hover { opacity: .6; }
+.linear .ready { cursor: pointer; }
+.linear .ready .strong { fill: var(--live); }
 
 /* the linear view */
 #linear { position: relative; flex: 1; overflow: auto; outline: none; user-select: none; }

@@ -292,4 +292,7 @@ editor.panels.show('edit');
 editor.drawing.gui.set_view({ translate: [80, 30], scale: 10 });
 editor.refresh();
 const first = query.get('open') || start.opened;
-if (first) editor.guard(async () => editor.load(await call('open', { path: first })));
+editor.guard(async () => {
+	if (first) editor.load(await call('open', { path: first }));
+	if (query.get('live')) await editor.panels.follow(query.get('live'), {}, query.get('machine') || '');
+});

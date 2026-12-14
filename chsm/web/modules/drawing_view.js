@@ -107,6 +107,9 @@ export class DrawingView {
 		if (!box.width || !w) return;
 		const tools = 60, scale = Math.max(1.5, Math.min(12, (w - tools - 16) / box.width, (h - 32) / box.height));
 		this.gui.set_view({ scale, translate: [tools + (w - tools - 16 - box.width * scale) / 2 - box.x * scale, (h - box.height * scale) / 2 - box.y * scale] });
+		this.fitted = JSON.stringify(this.gui.get_view());
+		this.watch ??= new ResizeObserver(() => { if (this.fitted === JSON.stringify(this.gui.get_view())) this.fit(); });      // until somebody moves it
+		this.watch.observe(this.gui.svg.parentElement);
 	}
 
 	/** Draws the model anew; the view stays. */
@@ -130,6 +133,7 @@ export class DrawingView {
 		const put = (part, name) => { if (part) { (part.add_border_class || part.add_handle_class).call(part, name); this.marked.push([part, name]); } };
 		const { type, id } = this.editor.selection, { active, transition } = this.editor.running;
 		for (const state of active) put(this.gui.states[state], 'state_border_debug_active');
+		for (const way of Object.keys(this.editor.panels?.ways || {})) if (way !== transition) put(this.gui.paths[way], 'transition_handle_ready');
 		put(this.gui.paths[transition], 'transition_handle_taken');
 		if (type === 'transition') put(this.gui.paths[id], 'transition_handle_highlight_edit');
 		else if (type) put(this.gui.states[id], 'state_border_highlight');
@@ -196,14 +200,17 @@ export class DrawingView {
 				this.state = this.state_resizing_state;
 				break;
 			case 'TR_M_DOWN':
+				if (this.editor.panels.firing) break;               // the click takes it
 				this.trans_drag_start(data.event, data.id);
 				this.state = this.transition_dragging_state;
 				break;
 			case 'TR_LABEL_M_DOWN':
+				if (this.editor.panels.firing) { data.event.stopPropagation(); this.editor.panels.clicked({ transition: data.id }); break; }
 				this.trans_label_drag_start(data.event, data.id);
 				this.state = this.transition_label_dragging_state;
 				break;
 			case 'TR_DBLCLICK':
+				if (this.editor.panels.firing) break;
 				this.trans_split(data.event, data.id);
 				this.editor.changed();
 				break;
@@ -213,6 +220,7 @@ export class DrawingView {
 				this.editor.select({ type: 'name', id: data.event.target.firstChild.textContent });
 				break;
 			case 'TR_CLICK':
+				if (this.editor.panels.clicked({ transition: data.id })) { data.event.stopPropagation(); break; }
 				this.editor.select({ type: type('transition'), id: data.id });
 				break;
 			case 'STATE_HEADER_CLICK':

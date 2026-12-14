@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     edit.add_argument("file", nargs="?", type=Path, help="a drawing (.html), a .qmodel, or a header with jobs in .chsm")
     edit.add_argument("--port", type=int, default=0)
     edit.add_argument("--no-browser", action="store_true")
+    edit.add_argument("--root", type=Path, action="append", default=[], help="a folder whose drawings it may open, besides this one")
     run = commands.add_parser("run", help="run the jobs of .chsm/settings.json")
     run.add_argument("files", nargs="+", type=Path)
     code = commands.add_parser("generate", help="code without any setup")
@@ -60,7 +61,7 @@ def _edit(args) -> int:
 
     if args.file and not args.file.is_file():
         raise FileNotFoundError(f"{args.file} does not exist")
-    service = Service([Path.cwd(), *([args.file.resolve().parent] if args.file else [])], args.file)
+    service = Service([Path.cwd(), *args.root, *([args.file.resolve().parent] if args.file else [])], args.file)
     server = make(service, args.port)
     address = f"http://127.0.0.1:{server.server_port}/"
     print(f"CHSM {__version__}: {address}  (Ctrl+C ends it)", flush=True)

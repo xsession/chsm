@@ -23,3 +23,6 @@ jobs:
     - run: pip install -e .[test]
     - name: Every language against the simulation, edits, files, command line
       run: python -m pytest -q
+    - name: The extension for debug sessions
+      run: node --test
+      working-directory: vscode-debug

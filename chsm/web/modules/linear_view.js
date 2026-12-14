@@ -49,11 +49,11 @@ export class LinearView {
 		const wires = el('g', {}, this.svg), front = el('g', {}, this.svg);
 		this.over = el('g', { class: 'heat-over' }, this.svg);
 		this.svg.append(this.fx);
-		const { active, transition: taken } = this.editor.running, chosen = this.editor.selection;
+		const { active, transition: taken } = this.editor.running, chosen = this.editor.selection, ways = this.editor.panels?.ways || {};
 		const errors = this.editor.marks;
 		for (const row of plan.rows) {
 			const mine = this.isChosen(row, chosen), here = row.kind === 'state' && active.includes(row.state);
-			const g = el('g', { class: `row ${row.kind}${mine ? ' chosen' : ''}${here ? ' active' : ''}`, 'data-row': row.index, role: 'treeitem', 'aria-level': row.depth + 1 }, front);
+			const g = el('g', { class: `row ${row.kind}${mine ? ' chosen' : ''}${here ? ' active' : ''}${row.transition in ways ? ' ready' : ''}`, 'data-row': row.index, role: 'treeitem', 'aria-level': row.depth + 1 }, front);
 			el('rect', { class: 'hit', x: 0, y: row.y - ROW / 2, width, height: ROW }, g);
 			if (row.kind === 'state') {
 				const y = plan.rail(row);
@@ -152,6 +152,7 @@ export class LinearView {
 		if (!begin) return;
 		const { row, link } = begin;
 		if (!drag) {
+			if (row.kind !== 'state' && row.kind !== 'initial' && this.editor.panels.clicked({ transition: row.transition, signal: row.kind === 'trigger' ? row.strong : row.signal, state: row.state })) return;
 			this.editor.select(row.kind === 'state' ? { type: 'state', id: row.state } : row.transition ? { type: 'transition', id: row.transition }
 				: row.line !== undefined ? { type: 'row', id: row.state, line: row.line } : { type: 'state', id: row.state });
 		} else if (link && goal) {
