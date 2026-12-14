@@ -65,7 +65,10 @@ def follow(model: dict, key: str) -> None:
         if point != v[at]:
             v[at] = point
             v[beside] = [v[beside][0], point[1]] if side in ("left", "right") else [point[0], v[beside][1]] if side != "all" else list(point)
-    label(t)
+    if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(v, v[1:])):
+        route(model, key)
+    else:
+        label(t)
 
 
 def label(t: dict) -> None:

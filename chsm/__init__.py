@@ -3,9 +3,13 @@
     drawing      the drawing files (HTML with the model inside)
     hsm          the parser of the labels and the flattened machine (the intermediate form of the templates)
     project      code from a drawing: built-in targets, and the jobs of a .chsm folder
+    languages    the machine as the templates of the programming languages need it
     check        what is wrong with a drawing
     simulate     runs a drawing the way the generated code does
-    qmodel       the QModel-1 text of QM and ai-statechart, read and written
-    service      everything above as the API of the editor (web/)
+    layout       places states and routes transitions
+    edit         the edits of the linear view
+    qmodel       the QModel-1 text of QM and ai-statechart; convert: to a drawing and back
+    debug        the channel to a running machine
+    service      everything above as the API of the editor (web/); server: that editor on its own
 """
 __version__ = "1.0.0"

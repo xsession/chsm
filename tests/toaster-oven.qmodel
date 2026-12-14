@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model format="qmodel-1" framework="qpc">
+    <doc><![CDATA[
+A toaster oven. The door interrupts the heating; closing it goes on where it was (history).
+    ]]></doc>
+
+<package name="oven">
+
+<class name="Oven" super="QHsm">
+
+    <attribute name="heater" type="bool" visibility="public">
+    <doc><![CDATA[
+the heating element
+    ]]></doc>
+    </attribute>
+
+    <attribute name="lamp" type="bool" visibility="public"/>
+
+    <attribute name="temperature" type="float" visibility="public">
+    <doc><![CDATA[
+measured, in degrees Celsius
+    ]]></doc>
+    </attribute>
+
+    <attribute name="target" type="float" visibility="public"/>
+
+    <attribute name="toasted" type="uint16_t" visibility="private"/>
+
+    <attribute name="timer" type="QTimeEvt" visibility="private"/>
+
+<operation name="ctor" type="void" visibility="public">
+    <code><![CDATA[
+QTimeEvt_ctorX(&me->timer, &me->super, TIMEOUT_SIG, 0U);
+    ]]></code>
+</operation>
+
+<statechart>
+    <initial target="closed">
+    <action><![CDATA[
+me->toasted = 0U;
+    ]]></action>
+    </initial>
+
+<state name="closed">
+    <entry><![CDATA[
+me->lamp = false;
+    ]]></entry>
+    <initial target="off"/>
+    <history type="deep" target="off"/>
+    <tran trig="OPEN" target="open"/>
+    <tran trig="OFF" target="closed"/>
+</state>
+
+<state name="off" super="closed">
+    <entry><![CDATA[
+me->heater = false;
+    ]]></entry>
+    <tran trig="TOAST" target="toasting"/>
+    <tran trig="BAKE" target="baking"/>
+</state>
+
+<state name="heating" super="closed">
+    <entry><![CDATA[
+me->heater = true;
+    ]]></entry>
+    <exit><![CDATA[
+me->heater = false;
+    ]]></exit>
+    <initial target="toasting"/>
+    <tran trig="TOAST" target="toasting"/>
+    <tran trig="BAKE" target="baking"/>
+</state>
+
+<state name="toasting" super="heating">
+    <entry><![CDATA[
+QTimeEvt_armX(&me->timer, 3U * BSP_TICKS_PER_SEC, 0U);
+    ]]></entry>
+    <exit><![CDATA[
+(void)QTimeEvt_disarm(&me->timer);
+    ]]></exit>
+    <tran trig="TIMEOUT">
+    <action><![CDATA[
+++me->toasted;
+    ]]></action>
+    <choice>
+    <guard><![CDATA[
+// ten slices
+me->toasted % 10U == 0U
+    ]]></guard>
+    <action><![CDATA[
+BSP_message("please empty the crumb tray");
+    ]]></action>
+    <choice target="off">
+    <guard><![CDATA[
+true
+    ]]></guard>
+    </choice>
+    </choice>
+    <else target="off"/>
+    </tran>
+</state>
+
+<state name="baking" super="heating">
+    <entry><![CDATA[
+me->target = 180.0F;
+QTimeEvt_armX(&me->timer, BSP_TICKS_PER_SEC / 10U, BSP_TICKS_PER_SEC / 10U);
+    ]]></entry>
+    <exit><![CDATA[
+(void)QTimeEvt_disarm(&me->timer);
+    ]]></exit>
+    <tran trig="TIMEOUT">
+    <action><![CDATA[
+me->temperature = BSP_temperature();
+    ]]></action>
+    <choice>
+    <guard><![CDATA[
+// too hot
+me->temperature > me->target + 2.0F
+    ]]></guard>
+    <action><![CDATA[
+me->heater = false;
+    ]]></action>
+    </choice>
+    <choice>
+    <guard><![CDATA[
+// too cold
+me->temperature < me->target - 2.0F
+    ]]></guard>
+    <action><![CDATA[
+me->heater = true;
+    ]]></action>
+    </choice>
+    <else/>
+    </tran>
+</state>
+
+<state name="open">
+    <entry><![CDATA[
+me->lamp = true;
+    ]]></entry>
+    <exit><![CDATA[
+me->lamp = false;
+    ]]></exit>
+    <tran trig="CLOSE" target="closed" via="history"/>
+</state>
+</statechart>
+</class>
+</package>
+
+</model>

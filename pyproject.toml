@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chsm"
+description = "Hierarchical state machines: draw, check, simulate, and generate code in ten languages"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = ["jinja2>=3.1"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+chsm = "chsm.__main__:main"
+
+[tool.setuptools]
+packages = ["chsm", "chsm.hsm"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+chsm = ["templates/*", "web/**/*", "module_template/**/*", "module_template/*/.chsm/*", "module_template/*/test/*/.gitkeep"]
+
+[tool.setuptools.dynamic]
+version = { attr = "chsm.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
