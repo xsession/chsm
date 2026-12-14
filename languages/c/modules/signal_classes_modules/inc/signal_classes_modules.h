@@ -24,6 +24,7 @@ typedef enum sig_class_modules_en {
     SIG_CLASS_DS3232M,
     SIG_CLASS_LM73,
     SIG_CLASS_TMP468,
+    SIG_CLASS_SENSOR,
     SIG_EXT_NAMESPACE_START,
 } sig_class_modules_ten;
 

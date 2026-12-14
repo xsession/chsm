@@ -7,13 +7,32 @@ add_module_lib(
         SOURCE
                 src/canopen.c
                 src/canopen_functions.c
+                src/co_emcy.c
+                src/co_emcy_machine.c
+                src/co_guarding_machine.c
+                src/co_heartbeat.c
+                src/co_heartbeat_machine.c
+                src/co_lss.c
+                src/co_lss_master_machine.c
+                src/co_lss_slave_machine.c
+                src/co_master.c
+                src/co_pdo.c
+                src/co_remote_machine.c
+                src/co_rpdo.c
+                src/co_rpdo_machine.c
+                src/co_sdo_client.c
+                src/co_sdo_client_machine.c
+                src/co_service.c
+                src/co_storage.c
+                src/co_sync.c
+                src/co_sync_machine.c
+                src/co_time.c
+                src/co_time_machine.c
+                src/co_tpdo.c
+                src/co_tpdo_machine.c
                 src/od.c
                 src/sdo.c
-                src/sdo_block_dl.c
-                src/sdo_block_ul.c
-                src/sdo_dl.c
                 src/sdo_functions.c
-                src/sdo_ul.c
         INCLUDE 
                 inc
         LINK 

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin-left: 0px;
+        }
+
+        main {
+            width: 100%;
+            height: 100%;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        :root {
+    --nc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+    --nc-font-mono: Consolas, monaco, 'Ubuntu Mono', 'Liberation Mono', 'Courier New', Courier, monospace;
+
+    /* drawing.css */
+    --state-body-color: rgb(0, 0, 0);
+    --state-border-color: rgb(0, 191, 255);
+    --state-border-highlight-color: rgb(23, 197, 66);
+    --intial-state-fill-color: rgb(0, 0, 0);
+    --initial-state-hover-color: rgb(0, 191, 255);
+    --state-border-deleting-color: rgb(255, 0, 0);
+    --transition-handle-color: rgb(0, 191, 255);
+    --transition-handle-deleting-color: rgb(255, 0, 0);
+    --transition-handle-highlight-edit-color: rgb(23, 197, 66);
+    --state-separator-color: rgb(128, 128, 128);
+    --state-resize-mark-color: rgb(128, 128, 128);
+    --function-color: rgb(0, 0, 0);
+    --function-hover-color: rgb(0, 0, 255);
+    --state-drag-handle-color: rgb(211, 102, 1);
+    --state-resize-handle-color: rgb(255, 255, 255);
+    --transition-line-color: rgb(70, 130, 180);
+    --transition-arrow-color: rgb(70, 130, 180);
+
+    /* debug */
+    --debug-active-state-color: rgb(255, 140, 0);
+
+    /* main.css */
+    --sidebar-handle-border-left-color: rgb(221, 221, 221);
+    --sidebar-handle-hover-border-left-color: rgb(170, 170, 170);
+    --sidebar-handle-text-bg-color: rgb(170, 170, 170);
+    --sidebar-handle-text-color: rgb(20, 20, 126);
+    --sidebar-handle-text-hover-color: rgb(153, 153, 153);
+    --button-bg-color: rgb(70, 130, 180);
+    --button-text-color: rgb(255, 255, 255);
+    --button-hover-bg-color: rgb(44, 118, 179);
+    --button-inline-bg-color: rgb(70, 130, 180);
+    --button-inline-text-color: rgb(255, 255, 255);
+    --button-inline-hover-bg-color: rgb(44, 118, 179);
+    --button-border-color: rgb(221, 221, 221);
+    --details-border-color: rgb(8, 0, 0);
+    --input-text-bg-color: rgb(245, 245, 245);
+    --input-textarea-bg-color: rgb(245, 245, 245);
+
+    --html-bg: rgb(255, 255, 255);
+}
+        
+.state_body {
+    stroke: var(--state-body-color);
+    stroke-width: 0.2;
+    fill: none;
+    rx: 0.5px;
+}
+
+.state_border {
+    stroke: var(--state-border-color); 
+    stroke-width: 0.8;
+    fill: none;
+    rx: 0.5px;
+    opacity: 0;
+    color: var(--state-text-color);
+}
+
+.state_border:hover {
+    opacity: 0.4;
+}
+
+.state_border_highlight {
+    stroke: var(--state-border-highlight-color);
+    opacity: 0.4;
+}
+
+.initial_state {
+    stroke: none;
+    stroke-width: 0.4;
+    fill: var(--intial-state-fill-color);
+    r: 0.7px;
+}
+
+.initial_state:hover {
+    stroke: var(--initial-state-hover-color);
+    stroke-width: 0.5px;
+}
+
+.state_border_deleting {
+    stroke: var(--state-border-deleting); 
+    stroke-width: 0.8;
+    fill: none;
+    rx: 0.5px;
+    opacity: 0.4;
+}
+
+.transition_handle {
+    stroke: var(--transition-handle-color); 
+    stroke-width: 0.8;
+    fill: none;
+    rx: 0.5px;
+    opacity: 0;
+    cursor: grab;
+}
+
+.transition_handle:hover {
+    opacity: 0.4;
+}
+
+.transition_handle_deleting {
+    stroke: var(--transition-handle-deleting-color);
+    stroke-width: 0.8;
+    fill: none;
+    rx: 0.5px;
+    opacity: 0;
+    cursor: auto;
+}
+
+.transition_handle_deleting:hover {
+    opacity: 0.4;
+}
+
+.transition_handle_highlight_draw {
+    opacity: 0.4;
+    cursor: crosshair;
+}
+
+.transition_handle_highlight_edit {
+    stroke: var(--transition-handle-highlight-edit-color);
+    opacity: 0.4;
+    cursor: grab;
+}
+
+.transition_handle_highlight_drag {
+    opacity: 0.4;
+    cursor: grab;
+}
+
+.state_separator {
+    stroke: var(--state-separator-color);
+    stroke-width: 0.1;
+    shape-rendering: crispEdges;
+}
+
+.state_resize_mark {
+    stroke: var(--state-resize-mark-color);
+    stroke-width: 0.1;
+}
+
+.state_title {
+    font: bold 0.08em arial,helvetica,sans-serif;
+    fill: var(--state-title-color);
+}
+
+.state_text {
+    font: normal 0.08em arial,helvetica,sans-serif;
+    fill: var(--state-text-color);
+}
+
+.transition_label {
+    font: normal 0.07em arial,helvetica,sans-serif;
+    fill: var(--transition-text-color);
+}
+
+.function {
+    fill: var(--function-color);
+}
+
+.function:hover {
+    fill: var(--function-hover-color);
+}
+
+.transition_label:hover {
+    cursor: grab;
+}
+
+.state_drag_handle {
+    fill: var(--state-drag-handle-color);
+    opacity: 0.1;
+    stroke: none;
+    rx: 0.5px;
+    cursor: move;
+    /* pointer-events: none; */
+}
+
+.state_resize_handle {
+    fill: var(--state-resize-handle-color);
+    opacity: 0.0;
+    stroke: none;
+    r: 0.5px;
+    cursor: nwse-resize;
+}
+
+.transition_line {
+    fill: none;
+    stroke: var(--transition-line-color);
+    stroke-width: 0.2;
+}
+
+.transition_arrow {
+    fill: var(--transition-arrow-color);
+    stroke: none;
+    stroke-width: 0.0;
+}
+
+/* Debug: active state highlight */
+.state_border_debug_active {
+    stroke: var(--debug-active-state-color, #ff8c00);
+    stroke-width: 1.0;
+    opacity: 0.7;
+    stroke-dasharray: 1 0.5;
+}
+
+/* Debug panel styles */
+.debug-status-on {
+    color: #22c55e;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
+.debug-status-listening {
+    color: #f59e0b;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
+.debug-status-off {
+    color: #888;
+    font-size: 0.85em;
+}
+
+.debug-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: 0.85em;
+}
+
+.debug-list li {
+    padding: 1px 4px;
+    border-bottom: 1px solid rgba(128,128,128,0.2);
+}
+
+.debug-list li.debug-active-item {
+    color: var(--debug-active-state-color, #ff8c00);
+    font-weight: bold;
+}
+
+.debug-var-table {
+    width: 100%;
+    font-size: 0.85em;
+    border-collapse: collapse;
+}
+
+.debug-var-table th,
+.debug-var-table td {
+    text-align: left;
+    padding: 1px 4px;
+    border-bottom: 1px solid rgba(128,128,128,0.2);
+}
+
+.debug-var-table td:last-child {
+    font-family: monospace;
+}
+
+.debug-event-log {
+    max-height: 150px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.8em;
+}
+
+    </style>
+</head>
+<body>
+    <main>
+        <svg height="100%" width="100%"><g display="none"><path id="arrow" d="M 0 0 L 0.9 -0.4 L 0.9 0.4 Z" class="arrow_template"/></g><g id="drawing" transform="translate(20, 20) scale(9, 9)"><g><path d="M 8 3 L 8 5 L 23 5 L 23 7" class="transition_line"/><use href="#arrow" transform="translate(23 7) rotate(-90)" class="transition_arrow"/><text x="8.5" y="4.6" class="transition_label">/ time_reset()</text></g><g><path d="M 41 11 L 55 11 L 55 12 L 56 12" class="transition_line"/><use href="#arrow" transform="translate(56 12) rotate(180)" class="transition_arrow"/><text x="41.5" y="10.6" class="transition_label">[time_is_set()]</text></g><g transform="translate(6, 7)"><rect x="0" y="0" width="35" height="8" class="state_body"/><line x1="0" y1="2" x2="35" y2="2" class="state_separator"/><line x1="0" y1="6" x2="35" y2="6" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_unset</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">SIG_I_CANOPEN_RESET / time_reset()</tspan><tspan x="0.6" dy="2">SIG_CAN_FRAME / time_frame()</tspan></text></g><circle cx="8" cy="3" class="initial_state"/><g transform="translate(56, 7)"><rect x="0" y="0" width="35" height="10" class="state_body"/><line x1="0" y1="2" x2="35" y2="2" class="state_separator"/><line x1="0" y1="8" x2="35" y2="8" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_set</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">SIG_I_CANOPEN_RESET / time_reset()</tspan><tspan x="0.6" dy="2">SIG_CAN_FRAME / time_frame()</tspan><tspan x="0.6" dy="2">SIG_SYS_TICK_1ms / time_tick()</tspan></text></g></g></svg>
+    </main>
+    <script>
+        
+const zoom_speed = 0.5;
+const pan_speed = 20;
+const drawing = document.querySelector('#drawing');
+const svg = document.querySelector('svg');
+
+let translate = [drawing.transform.baseVal[0].matrix.e, drawing.transform.baseVal[0].matrix.f];
+let scale = drawing.transform.baseVal[1].matrix.a;
+
+let drag_start_pos = [0, 0];
+
+function set_transform()
+{
+    const [tx, ty] = translate;
+    const s = scale; 
+    drawing.attributes.transform.value = `translate(${tx}, ${ty}) scale(${s}, ${s})`;
+}
+
+function zoom_in(pos)
+{
+    const zs = zoom_speed;
+    const [x, y] = pos;
+    const [dtx, dty] = [-zs * x, -zs * y];
+    const [tx, ty] = translate;
+    translate = [tx + dtx, ty + dty];
+    scale += zs;
+    set_transform();
+}
+
+function zoom_out(pos)
+{
+    if (scale < 2)
+    {
+        return;
+    }
+    const zs = -zoom_speed;
+    const [x, y] = pos;
+    const [dtx, dty] = [-zs * x, -zs * y];
+    const [tx, ty] = translate;
+    translate = [tx + dtx, ty + dty];
+    scale += zs;
+    set_transform();
+}
+
+function get_absolute_pos(evt)
+{
+    const CTM = drawing.getScreenCTM();
+    const x = Math.round((evt.clientX - CTM.e) / CTM.a);
+    const y = Math.round((evt.clientY - CTM.f) / CTM.d);
+
+    return [x, y];
+}
+
+
+
+svg.addEventListener('wheel', event => {
+    if (event.ctrlKey)
+    {
+        event.stopPropagation();
+        event.preventDefault();
+        const p = get_absolute_pos(event);
+        if (event.deltaY < 0)
+        {
+            zoom_in(p);
+        }
+        else
+        {
+            zoom_out(p);
+        }
+    }
+    else if (event.shiftKey)
+    {
+        event.stopPropagation();
+        event.preventDefault();
+        if (event.deltaY < 0)
+        {
+            translate[0] += pan_speed;
+        }
+        else
+        {
+            translate[0] -= pan_speed;
+        }
+        set_transform();
+    }
+    else
+    {
+        event.stopPropagation();
+        event.preventDefault();
+        if (event.deltaY < 0)
+        {
+            translate[1] += pan_speed;
+        }
+        else
+        {
+            translate[1] -= pan_speed;
+        }
+        set_transform();
+    }
+});
+    </script>
+    <details>
+        <summary>json</summary>
+        <pre id='chsm-json-data'>
+            {
+    "states": {
+        "__top__": {
+            "pos": [
+                -100000000,
+                -100000000
+            ],
+            "size": [
+                200000000,
+                200000000
+            ],
+            "title": "__top__",
+            "text": [],
+            "connectors": [],
+            "parent": null,
+            "children": [
+                "state_0",
+                "istate_0",
+                "state_1"
+            ],
+            "type": "top"
+        },
+        "state_0": {
+            "pos": [
+                6,
+                7
+            ],
+            "size": [
+                35,
+                8
+            ],
+            "title": "s_unset",
+            "text": [
+                "SIG_I_CANOPEN_RESET / time_reset()",
+                "SIG_CAN_FRAME / time_frame()"
+            ],
+            "connectors": [
+                "conn_1",
+                "conn_2"
+            ],
+            "parent": "__top__",
+            "children": [],
+            "type": "normal"
+        },
+        "istate_0": {
+            "pos": [
+                8,
+                3
+            ],
+            "size": [
+                2,
+                2
+            ],
+            "title": "",
+            "text": [],
+            "connectors": [
+                "conn_0"
+            ],
+            "parent": "__top__",
+            "children": [],
+            "type": "initial"
+        },
+        "state_1": {
+            "pos": [
+                56,
+                7
+            ],
+            "size": [
+                35,
+                10
+            ],
+            "title": "s_set",
+            "text": [
+                "SIG_I_CANOPEN_RESET / time_reset()",
+                "SIG_CAN_FRAME / time_frame()",
+                "SIG_SYS_TICK_1ms / time_tick()"
+            ],
+            "connectors": [
+                "conn_3"
+            ],
+            "parent": "__top__",
+            "children": [],
+            "type": "normal"
+        }
+    },
+    "connectors": {
+        "conn_0": {
+            "parent": "istate_0",
+            "offset": 0,
+            "side": "all",
+            "dir": "out",
+            "transition": "trans_0"
+        },
+        "conn_1": {
+            "parent": "state_0",
+            "offset": 17,
+            "side": "top",
+            "dir": "in",
+            "transition": "trans_0"
+        },
+        "conn_2": {
+            "parent": "state_0",
+            "offset": 4,
+            "side": "right",
+            "dir": "out",
+            "transition": "trans_1"
+        },
+        "conn_3": {
+            "parent": "state_1",
+            "offset": 5,
+            "side": "left",
+            "dir": "in",
+            "transition": "trans_1"
+        }
+    },
+    "transitions": {
+        "trans_0": {
+            "start": "conn_0",
+            "end": "conn_1",
+            "vertices": [
+                [
+                    8,
+                    3
+                ],
+                [
+                    8,
+                    5
+                ],
+                [
+                    23,
+                    5
+                ],
+                [
+                    23,
+                    7
+                ]
+            ],
+            "label": "/ time_reset()",
+            "label_offset": [
+                0.5,
+                -0.4
+            ],
+            "label_anchor": 1,
+            "label_pos": [
+                8.5,
+                4.6
+            ]
+        },
+        "trans_1": {
+            "start": "conn_2",
+            "end": "conn_3",
+            "vertices": [
+                [
+                    41,
+                    11
+                ],
+                [
+                    55,
+                    11
+                ],
+                [
+                    55,
+                    12
+                ],
+                [
+                    56,
+                    12
+                ]
+            ],
+            "label": "[time_is_set()]",
+            "label_offset": [
+                0.5,
+                -0.4
+            ],
+            "label_anchor": 0,
+            "label_pos": [
+                41.5,
+                10.6
+            ]
+        }
+    },
+    "notes": {},
+    "view": {
+        "translate": [
+            20,
+            20
+        ],
+        "scale": 9
+    },
+    "code": {},
+    "variables": ""
+}
+        </pre>
+    </details>
+</body>
+</html>

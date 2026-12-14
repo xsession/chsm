@@ -1,67 +1,76 @@
 #ifndef SDO_H
 #define SDO_H
 
-#include "crf.h"
+#include "co_service.h"
 #include "od.h"
-#include "sys_if.h"
-#include "can_if.h"
 
-#include "signal_classes_modules.h"
+/*
+ * SDO server (doc/sdo.html): expedited, segmented and block transfers in both directions. The node has one built in, at
+ * 0x600 and 0x580 plus the node id; more are added with sdo_server_add for the objects 0x1201...
+ */
 
+/* Segments per block a client may send before it waits for an answer, 1..127. Each is an event in the queue of the node. */
+#ifndef SDO_BLOCK_SIZE
 #define SDO_BLOCK_SIZE 7
-#define SDO_BLOCK_BUFFER_SIZE (SDO_BLOCK_SIZE * 7)
+#endif
 
-typedef struct sdo_cfg_tst
+typedef struct sdo_par_tst
 {
-    uint8_t                 node_id_u8;
-    uint32_t                timeout_ms_u32;
-    object_dictionary_tst*  od_pst;
-} sdo_cfg_tst;
+    uint32_t                cob_client_u32;     // sub 1, client to server
+    uint32_t                cob_server_u32;     // sub 2, server to client
+    uint8_t                 node_id_u8;         // sub 3, the other side
+} sdo_par_tst;
+
+typedef enum sdo_next_ten
+{
+    SDO_STAY,
+    SDO_IDLE,
+    SDO_SEGMENTED_DL,
+    SDO_SEGMENTED_UL,
+    SDO_BLOCK_DL,
+    SDO_BLOCK_DL_END,
+    SDO_BLOCK_UL_START,
+    SDO_BLOCK_UL,
+    SDO_BLOCK_UL_END,
+} sdo_next_ten;
 
 typedef struct sdo_tst
 {
     /* PUBLIC */
-    chsm_tst            super;
-    sdo_cfg_tst         config_st;
+    co_service_tst          super;
+    sdo_par_tst             par_st;
 
     /* PRIVATE */
-    uint8_t             toggle_bit_u8;
-    od_entry_tst*       active_obj_pst;
-    uint32_t            segment_offset_u32;
-    uint8_t             block_size_u8;
-    uint8_t             last_block_msg_size_u8;
-
-    uint8_t             block_buffer_au8[SDO_BLOCK_BUFFER_SIZE];
-    uint8_t             subblock_counter_u8;
-
-    uint32_t            counter_ms_u32;
+    const sdo_par_tst*      defaults_pst;
+    const od_entry_tst*     active_obj_pst;
+    uint32_t                mlx_u32;
+    uint32_t                offset_u32;             // bytes of the object that are through
+    uint32_t                size_u32;               // of the object, or announced by the client (0: not)
+    uint32_t                block_start_u32;        // offset of the block that is not confirmed yet
+    uint32_t                timer_u32;
+    uint16_t                crc_u16;
+    uint8_t                 next_u8;
+    uint8_t                 toggle_u8;
+    uint8_t                 block_size_u8;
+    uint8_t                 sequence_u8;            // last segment of the block that came in order, or was sent
+    uint8_t                 held_u8;                // segment_au8 is in use
+    bool                    crc_b;
+    bool                    last_b;
+    uint8_t                 held_au8[8];            // a short value
+    uint8_t                 segment_au8[7];         // block download: the last segment, its length is not known yet
 } sdo_tst;
 
 chsm_result_ten sdo_top(chsm_tst *self, const cevent_tst *e_pst);
 
-od_entry_tst* find_od_entry(sdo_tst* self, uint32_t mlx_u32);
+/* Server number 2 and up (0x1201...); the parameters are loaded from defaults_pst by every reset communication. */
+void sdo_server_add(co_node_tst* node_pst, sdo_tst* self, const sdo_par_tst* defaults_pst);
+uint32_t sdo_par_hook(od_access_tst* access_pst);
 
-bool sdo_timeout(chsm_tst *self, const cevent_tst *e_pst, uint32_t timeout_u32);
-void send_sdo_abort(chsm_tst *self, const cevent_tst *e_pst, uint32_t abort_code_u32);
+void sdo_enter(chsm_tst *self, const cevent_tst *e_pst);
+bool sdo_next(chsm_tst *self, const cevent_tst *e_pst, uint8_t next_u8);
+void sdo_abort_transfer(chsm_tst *self, const cevent_tst *e_pst, uint32_t abort_code_u32);
 
-typedef enum canopen_sdo_internal_signals_ten
-{
-    SIG_CANOPEN_WAIT_EXP_SDO_UL = SIGNAL_FROM_CLASS(CRF_SIGNAL_CLASS_MOD_INTERNAL),
-    SIG_CANOPEN_WAIT_EXP_SDO_DL,
-    SIG_CANOPEN_SEG_DL_START,
-    SIG_CANOPEN_SEG_DL_END,
-    SIG_CANOPEN_SEG_UL_START,
-    SIG_CANOPEN_SEG_UL_END,
-    SIG_CANOPEN_BLOCK_UL_START,
-    SIG_CANOPEN_BLOCK_UL_END,
-    SIG_CANOPEN_BLOCK_UL_STARTED,
-    SIG_CANOPEN_BLOCK_UL_FINISH,
-    SIG_CANOPEN_BLOCK_DL_START,
-    SIG_CANOPEN_BLOCK_DL_END,
-    SIG_CANOPEN_BLOCK_DL_FINISH,
-} canopen_sdo_internal_signals_ten;
-
-#define SDO_TIMEOUT (((sdo_tst *)self)->config_st.timeout_ms_u32)
+uint16_t co_crc(uint16_t crc_u16, const uint8_t* data_pu8, uint32_t size_u32);
 
 #define CO_SDO_ABORT_TOGGLE_BIT_NOT_ALTERNATED  0x05030000
 #define CO_SDO_ABORT_TIMEOUT                    0x05040000
@@ -93,6 +102,6 @@ typedef enum canopen_sdo_internal_signals_ten
 #define CO_SDO_ABORT_LOCAL_STORE_ERROR          0x08000021
 #define CO_SDO_ABORT_STATE_STORE_ERROR          0x08000022
 #define CO_SDO_ABORT_NO_OBJ_DICT                0x08000023
-#define CO_SDO_ABORT_NO_DATA                    0x08000024 
+#define CO_SDO_ABORT_NO_DATA                    0x08000024
 
 #endif

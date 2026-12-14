@@ -7,6 +7,8 @@ add_module_test(
         tsrc/co_nmt_exp_sdo_test.c
         tsrc/co_seg_sdo_test.c
         tsrc/co_block_sdo_test.c
+        tsrc/co_services_test.c
+        tsrc/pump_od.c
     INCLUDE 
         tinc
     LINK 

@@ -329,7 +329,7 @@ TEST(od, sdo_dl_seg_str)
 
 	node_init();
 
-	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 29);
+	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 28);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_STR_RW, 0);
 
@@ -376,7 +376,7 @@ TEST(od, sdo_dl_seg_timeout)
 
 	node_init();
 
-	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 29);
+	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 28);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_STR_RW, 0);
 
@@ -419,7 +419,7 @@ TEST(od, sdo_dl_seg_toggle_bit_error)
 
 	node_init();
 
-	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 29);
+	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 28);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_STR_RW, 0);
 
@@ -473,7 +473,7 @@ TEST(od, sdo_dl_seg_str_too_many_frames)
 
 	node_init();
 
-	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 29);
+	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 28);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_STR_RW, 0);
 
@@ -525,7 +525,7 @@ TEST(od, sdo_dl_seg_str_new_transfer)
 
 	node_init();
 
-	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 29);
+	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 28);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_STR_RW, 0);
 
@@ -562,7 +562,7 @@ TEST(od, sdo_dl_seg_str_abort)
 
 	node_init();
 
-	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 29);
+	send_sdo_request(CO_SDO_DL_REQ_SEG_INIT_SI, MLX_STR_RW, 28);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_STR_RW, 0);
 

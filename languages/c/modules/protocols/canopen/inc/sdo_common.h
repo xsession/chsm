@@ -5,34 +5,11 @@
  * SDO related internal definitions and macros
  */
 
-#include "crf.h"
-#include "sdo.h"
+#include "canopen.h"
 #include <stdint.h>
 
-extern const cevent_tst sdo_seg_dl_start_event;
-extern const cevent_tst sdo_seg_dl_end_event;
-extern const cevent_tst sdo_seg_ul_start_event;
-extern const cevent_tst sdo_seg_ul_end_event;
-extern const cevent_tst sdo_block_ul_start_event;
-extern const cevent_tst sdo_block_ul_end_event;
-extern const cevent_tst sdo_block_ul_started_event;
-extern const cevent_tst sdo_block_ul_finish_event;
-extern const cevent_tst sdo_block_dl_start_event;
-extern const cevent_tst sdo_block_dl_end_event;
-extern const cevent_tst sdo_block_dl_finish_event;
-
-typedef struct sdo_hdr_bits_tst
-{
-    uint32_t        command_u8:     8;
-    uint32_t        index_u16:      16;
-    uint32_t        subindex_u8:    8;
-} sdo_hdr_bits_tst;
-
-typedef union sdo_hdr_tun
-{
-    uint32_t        all_u32;
-    sdo_hdr_bits_tst    bit_st;
-} sdo_hdr_tun;
+/* Time without a frame after which a transfer is given up; needs `self`. */
+#define SDO_TIMEOUT                 (CO_NODE(self)->config_st.sdo_timeout_ms_u32)
 
 /* Expedited download */
 #define CO_SDO_DL_REQ_EXP_1B        ((1 << 5) | (3 << 2) | (1 << 1) | 1)
@@ -85,22 +62,5 @@ typedef union sdo_hdr_tun
 #define IS_CO_SDO_DL_BLK_FINISH(D0)             (((6 << 5) | 1) == (0xE3 & D0))
 
 #define CO_SDO_ABORT                (4 << 5)
-
-static inline uint8_t min(uint8_t a, uint16_t b)
-{
-    return (a < b) ? a : b; 
-}
-
-void send_sdo_abort(chsm_tst *self, const cevent_tst *e_pst, uint32_t abort_code_u32);
-void sdo_abort(sdo_tst* self, can_frame_tst* f_pst, can_frame_tst* r_pst, uint32_t abort_code_u32);
-
-
-void handle_ul(sdo_tst* self, can_frame_tst* f_pst, can_frame_tst *r_pst, od_entry_tst* od_entry_pst);
-void handle_block_dl_init(sdo_tst* self, can_frame_tst* f_pst, can_frame_tst *r_pst, od_entry_tst* od_entry_pst);
-
-void handle_exp_dl(sdo_tst* self, can_frame_tst* f_pst, can_frame_tst *r_pst, od_entry_tst* od_entry_pst, uint16_t len_u16);
-void handle_seg_dl(sdo_tst* self, can_frame_tst* f_pst, can_frame_tst *r_pst, od_entry_tst* od_entry_pst);
-
-void handle_block_ul_init(sdo_tst* self, can_frame_tst* f_pst, can_frame_tst *r_pst, od_entry_tst* od_entry_pst);
 
 #endif

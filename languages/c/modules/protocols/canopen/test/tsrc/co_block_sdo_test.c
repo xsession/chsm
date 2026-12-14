@@ -448,7 +448,6 @@ TEST(bk, sdo_ul_blk_au8)
 	tick_ms(1);
 	test_sdo_response(CO_SDO_UL_RESP_BLK_INIT(0), MLX_AU8_RW, 512);
 
-#ifdef NO
 	/* Send the start block transfer command */
 	send_sdo_request(CO_SDO_UL_REQ_BLK_START, 0, 0);
 	tick_ms(1);
@@ -457,7 +456,7 @@ TEST(bk, sdo_ul_blk_au8)
 	for (uint16_t i=0; i<10; i++)
 	{
 		test_sdo_block(d1.obj_au8 + 7 * 7 * i, 7, 0, 0);
-		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (6<<8), 0);
+		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (7<<8), 0);
 		tick_ms(1);
 	}
 	
@@ -473,7 +472,6 @@ TEST(bk, sdo_ul_blk_au8)
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_EXP, MLX_U8_RW, 0);
 	TEST_ASSERT_EQUAL_HEX32(0xa5, d1.obj_u8);
-	#endif
 }
 
 /* sdo_ul_blk_str_timeout
@@ -504,7 +502,7 @@ TEST(bk, sdo_ul_blk_str_timeout)
 	for (i=0; i<5; i++)
 	{
 		test_sdo_block(d1.obj_au8 + 7 * 7 * i, 7, 0, 0);
-		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (6<<8), 0);
+		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (7<<8), 0);
 		tick_ms(1);
 	}
 
@@ -548,7 +546,7 @@ TEST(bk, sdo_ul_blk_abort)
 	for (i=0; i<5; i++)
 	{
 		test_sdo_block(d1.obj_au8 + 7 * 7 * i, 7, 0, 0);
-		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (6<<8), 0);
+		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (7<<8), 0);
 		tick_ms(1);
 	}
 
@@ -619,7 +617,7 @@ TEST(bk, sdo_ul_blk_abort_before_finish)
 	for (uint16_t i=0; i<10; i++)
 	{
 		test_sdo_block(d1.obj_au8 + 7 * 7 * i, 7, 0, 0);
-		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (6<<8), 0);
+		send_sdo_request(CO_SDO_UL_RESP_BLK_ACK, (7<<16) | (7<<8), 0);
 		tick_ms(1);
 	}
 	
@@ -673,19 +671,19 @@ TEST(bk, sdo_dl_blk_au8)
 	{
 		send_sdo_block(data_au8, 7, 0, 0);
 		tick_ms(1);
-		test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (6<<8), 0);
+		test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (7<<8), 0);
 		TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * i, 49);
 	}
 
 	 /* Send the last block */
 	send_sdo_block(data_au8, 4, 1, 1);
 	tick_ms(1);
-	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (3<<8), 0);
-	/* We expect that the block buffer was not flushed into the target
+	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (4<<8), 0);
+	/* We expect that the last frame was not written into the target
 	 * since we still need to tell the server, how many valid bytes was
-	 * in the last frame.
+	 * in it.
 	 */
-	TEST_ASSERT_EACH_EQUAL_HEX8(0, d1.obj_au8 + 7 * 7 * 10, 22);
+	TEST_ASSERT_EACH_EQUAL_HEX8(0, d1.obj_au8 + 7 * 7 * 10 + 21, 1);
 
 	send_sdo_request(CO_SDO_DL_BLK_FINISH(1), 0, 0);
 	tick_ms(1);
@@ -729,7 +727,7 @@ TEST(bk, sdo_dl_blk_au8_repeat_frame)
 	{
 		send_sdo_block(data_au8, 7, 0, 0);
 		tick_ms(1);
-		test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (6<<8), 0);
+		test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (7<<8), 0);
 		TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * i, 49);
 	}
 
@@ -802,18 +800,18 @@ TEST(bk, sdo_dl_blk_au8_repeat_frame)
 	
 
 	tick_ms(1);
-	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (6<<8), 0);
+	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (7<<8), 0);
 	TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * 9, 49);
 
 	 /* Send the last block */
 	send_sdo_block(data_au8, 4, 1, 1);
 	tick_ms(1);
-	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (3<<8), 0);
-	/* We expect that the block buffer was not flushed into the target
+	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (4<<8), 0);
+	/* We expect that the last frame was not written into the target
 	 * since we still need to tell the server, how many valid bytes was
-	 * in the last frame.
+	 * in it.
 	 */
-	TEST_ASSERT_EACH_EQUAL_HEX8(0, d1.obj_au8 + 7 * 7 * 10, 22);
+	TEST_ASSERT_EACH_EQUAL_HEX8(0, d1.obj_au8 + 7 * 7 * 10 + 21, 1);
 
 	send_sdo_request(CO_SDO_DL_BLK_FINISH(1), 0, 0);
 	tick_ms(1);
@@ -828,6 +826,7 @@ TEST(bk, sdo_dl_blk_au8_repeat_frame)
 TEST(bk, sdo_dl_blk_au8_missing_frame)
 {
 	uint8_t data_au8[64];
+	can_frame_tst *f_pst;
 
 	for (uint16_t i=0; i<64; i++)
 	{
@@ -849,13 +848,12 @@ TEST(bk, sdo_dl_blk_au8_missing_frame)
 	send_sdo_request(CO_SDO_DL_REQ_BLK_INIT(0, 1), MLX_AU8_RW, 512);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_RESP_BLK_INIT(0), MLX_AU8_RW, 7);
-#ifdef NODEF
 	/* Send 9 normal blocks, check acknowledge after each one. */
 	for (uint16_t i=0; i<9; i++)
 	{
 		send_sdo_block(data_au8, 7, 0, 0);
 		tick_ms(1);
-		test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (6<<8), 0);
+		test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (7<<8), 0);
 		TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * i, 49);
 	}
 
@@ -918,23 +916,22 @@ TEST(bk, sdo_dl_blk_au8_missing_frame)
 
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (3<<8), 0);
-	TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * 9, 49);
+	TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * 9, 14);
 
-	 /* Send the last block */
-	send_sdo_block(data_au8, 4, 1, 1);
+	/* Go on after the third frame: 512 - 9 * 49 - 21 = 50 bytes are left. */
+	send_sdo_block(data_au8, 7, 0, 0);
 	tick_ms(1);
-	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (3<<8), 0);
-	/* We expect that the block buffer was not flushed into the target
-	 * since we still need to tell the server, how many valid bytes was
-	 * in the last frame.
-	 */
-	TEST_ASSERT_EACH_EQUAL_HEX8(0, d1.obj_au8 + 7 * 7 * 10, 22);
+	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (7<<8), 0);
+	send_sdo_block(data_au8, 1, 1, 1);
+	tick_ms(1);
+	test_sdo_response(CO_SDO_DL_REQ_BLK_ACK, (7<<16) | (1<<8), 0);
 
 	send_sdo_request(CO_SDO_DL_BLK_FINISH(1), 0, 0);
 	tick_ms(1);
 	test_sdo_response(CO_SDO_DL_BLK_FINISH_RESP, 0, 0);
-	TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * 10, 22);
-	#endif
+	TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * 9, 21);
+	TEST_ASSERT_EQUAL_HEX8_ARRAY(data_au8, d1.obj_au8 + 7 * 7 * 9 + 21, 49);
+	TEST_ASSERT_EQUAL_HEX8(0, d1.obj_au8[511]);
 }
 
 TEST_GROUP_RUNNER(bk)
@@ -949,21 +946,4 @@ TEST_GROUP_RUNNER(bk)
 	RUN_TEST_CASE(bk, sdo_dl_blk_au8);
 	RUN_TEST_CASE(bk, sdo_dl_blk_au8_repeat_frame);
 	RUN_TEST_CASE(bk, sdo_dl_blk_au8_missing_frame);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-	//RUN_TEST_CASE(bk, init);
-
 }
