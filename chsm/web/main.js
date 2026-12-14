@@ -1,1365 +1,294 @@
-import { Gui } from './modules/gui.mjs';
+// The editor: one machine, two views of it, and the panel beside them.
+import { DrawingView } from './modules/drawing_view.js';
+import { call } from './modules/host.js';
+import { entries } from './modules/linear_layout.js';
+import { LinearView } from './modules/linear_view.js';
 import { Model } from './modules/model.js';
-import { state_machine } from './data.js';
+import { Panels, h } from './modules/panels.js';
 
+const $ = (id) => document.getElementById(id), every = (query) => document.querySelectorAll(query);
+const query = new URLSearchParams(location.search);
+const phone = matchMedia('(max-width: 640px)'), narrow = matchMedia('(max-width: 1080px)');
+const KEYS = [['Both views', [['Ctrl+S', 'save'], ['Ctrl+O', 'open'], ['Ctrl+Z, Ctrl+Y', 'undo, redo'], ['Delete, d', 'delete what is selected']]],
+	['Drawing', [['s', 'a state where the mouse is'], ['i', 'an initial state'], ['t', 'a transition: click a border, then the other one'], ['Space', 'while drawing it: the other corner'],
+		['Backspace', 'while drawing it: one corner back'], ['f', 'show all'], ['Ctrl+wheel', 'zoom'], ['Drag the paper', 'move it'], ['Shift+drag a state', 'without its substates'],
+		['Ctrl+click', 'select several states'], ['Shift+click a transition', 'draw the rest of it anew'], ['Double click on it', 'another corner']]],
+	['Linear', [['F2, Enter', 'write in the row'], ['s, Shift+S', 'a state after it, inside it'], ['t, e, c', 'a transition, an internal event, another branch'], ['Alt+↑ ↓', 'move the row'],
+		['Tab, Shift+Tab', 'into the state before, out of its state'], ['Drag an arrow', 'to another state; to the empty place: internal'], ['Drag a state', 'into another one; with Alt: before it']]]];
 
-class App {
-	constructor(model) {
-		this.model = new Model(state_machine);
-		this.gui = new Gui();
-		this.drawing = null;
-		this.drag_data = {};
-		this.resize_data = {};
-		this.tr_draw_data = {};
-		this.mouse_pos = [0, 0];
-		this.enable_keys = true;
-		this.text_state_id = '';
-		this.text_tr_id = '';
-		this.prop_editor = {
-			obj_id: null,
-			obj_type: null
+class Editor {
+	constructor(start) {
+		Object.assign(this, { name: 'machine', path: '', jobs: [], selection: { type: null }, running: { active: [], transition: '' }, marks: new Map(), busy: Promise.resolve() });
+		this.model = new Model(structuredClone(start.model));
+		this.blank = start.model;
+		this.drawing = new DrawingView(this);
+		this.linear = new LinearView(this, $('linear'));
+		this.panels = new Panels(this, start);
+		this.saved = this.text();
+		this.focus = 'drawing';
+		this.wire();
+	}
+
+	text() { const { view, ...rest } = this.model.data; return JSON.stringify(rest) + this.name; }
+
+	wire() {
+		for (const b of every('[data-do]')) b.addEventListener('click', () => this.guard(() => this.do(b.dataset.do)));
+		for (const b of every('.segments [data-view]')) b.addEventListener('click', () => this.view(b.dataset.view));
+		for (const b of every('.bottom [data-pane]')) b.addEventListener('click', () => this.pane(b.dataset.pane));
+		for (const b of every('[data-tab]')) b.addEventListener('click', () => this.guard(() => this.panels.show(b.dataset.tab)));
+		for (const b of every('[data-tool]')) b.addEventListener('click', () => this.tool(b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.tool));
+		for (const b of every('[data-zoom]')) b.addEventListener('click', () => this.drawing.zoom(+b.dataset.zoom));
+		for (const b of every('[data-linear]')) b.addEventListener('click', () => this.guard(() => this.linear.run(b.dataset.linear)));
+		$('file-name').addEventListener('click', () => this.guard(() => this.do('open')));
+		$('drawing-pane').addEventListener('pointerdown', () => { this.focus = 'drawing'; });
+		$('linear-pane').addEventListener('pointerdown', () => { this.focus = 'linear'; });
+		document.addEventListener('keydown', (event) => this.key(event));
+		window.addEventListener('beforeunload', (event) => { if (this.dirty) event.preventDefault(); });
+		this.divider();
+	}
+
+	divider() {
+		const bar = $('divider'), work = $('work');
+		const put = (share) => { const p = Math.max(15, Math.min(85, share)); document.body.style.setProperty('--split', `${p}%`); localStorage.setItem('chsm.split', p); };
+		put(+localStorage.getItem('chsm.split') || 55);
+		bar.addEventListener('pointerdown', (e) => bar.setPointerCapture(e.pointerId));
+		bar.addEventListener('pointermove', (e) => {
+			if (!bar.hasPointerCapture(e.pointerId)) return;
+			const box = work.getBoundingClientRect(), stacked = getComputedStyle(work).flexDirection === 'column';
+			put(stacked ? ((e.clientY - box.top) / box.height) * 100 : ((e.clientX - box.left) / box.width) * 100);
+		});
+		bar.addEventListener('keydown', (e) => {
+			const step = { ArrowLeft: -5, ArrowUp: -5, ArrowRight: 5, ArrowDown: 5 }[e.key];
+			if (step) { e.stopPropagation(); put(parseFloat(document.body.style.getPropertyValue('--split')) + step); }
+		});
+	}
+
+	// looks --------------------------------------------------------------------------------------------
+	view(name) {
+		document.body.dataset.view = name;
+		localStorage.setItem('chsm.view', name);
+		for (const b of every('.segments [data-view]')) b.setAttribute('aria-checked', b.dataset.view === name);
+		if (name !== 'both') this.focus = name;
+		this.linear.render();
+	}
+
+	/** On a phone: the one thing that is shown. */
+	pane(name) {
+		document.body.dataset.pane = name;
+		for (const b of every('.bottom [data-pane]')) b.setAttribute('aria-current', b.dataset.pane === name);
+		if (name === 'drawing' || name === 'linear') this.focus = name;
+		else this.guard(() => this.panels.show(name));
+		this.linear.render();
+	}
+
+	theme(name) {
+		document.documentElement.dataset.theme = name;
+		localStorage.setItem('chsm.theme', name);
+	}
+
+	tool(name) {
+		for (const b of every('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === name);
+		this.drawing.use(name);
+	}
+
+	say(text, error = false) {
+		const toast = $('toast');
+		toast.textContent = text;
+		toast.className = `shown${error ? ' error' : ''}`;
+		clearTimeout(this.quiet);
+		this.quiet = setTimeout(() => { toast.className = ''; }, error ? 6000 : 3500);
+	}
+
+	/** Runs one thing after the other; what goes wrong is told. */
+	guard(work) {
+		const run = async () => { try { return await work(); } catch (error) { if (error.name !== 'HostError' && error.constructor.name !== 'HostError') console.error(error); this.say(error.message, true); return undefined; } };
+		this.busy = this.busy.then(run);
+		return this.busy;
+	}
+
+	// the machine ----------------------------------------------------------------------------------------
+	load({ model, name, path, jobs = [], warnings = [], new: fresh }, message = '') {
+		this.model = new Model(model);
+		Object.assign(this, { name, path, jobs, fresh, selection: { type: null }, running: { active: [], transition: '' }, marks: new Map() });
+		this.panels.run = null;
+		this.panels.folder = undefined;
+		this.drawing.gui.set_view(this.model.get_view());
+		this.drawing.redraw();
+		this.saved = fresh ? '' : this.text();
+		this.refresh();
+		if (Object.keys(model.states).length > 1) requestAnimationFrame(() => this.drawing.fit());
+		else this.drawing.gui.set_view({ translate: [80, 30], scale: 10 });
+		if (warnings.length || message) this.say(warnings.length ? warnings.join('\n') : message, warnings.length > 0);
+	}
+
+	/** One of the edits of chsm/edit.py; the drawing follows. */
+	async edit(command) {
+		const { model, select } = await call('edit', { model: this.model.data, command });
+		this.model.data = { ...model, view: this.model.data.view };
+		this.drawing.redraw();
+		if (select) this.selection = select in model.transitions ? { type: 'transition', id: select } : command.do === 'set_row' ? this.last_row(select, command.line) : { type: 'state', id: select };
+		this.changed();
+		this.linear.show(this.selection);
+	}
+
+	last_row(state, line) {
+		const all = entries(this.model.data.states[state].text);
+		return all.length ? { type: 'row', id: state, line: (all.find(([at]) => at === line) || all.at(-1))[0] } : { type: 'state', id: state };
+	}
+
+	rowText(state, line) { return (entries(this.model.data.states[state]?.text || []).find(([at]) => at === line) || [0, ''])[1]; }
+
+	remove() {
+		const { type, id, line } = this.selection;
+		const command = { state: { do: 'delete_state', state: id }, transition: { do: 'delete_transition', transition: id }, row: { do: 'set_row', state: id, line, text: '' } }[type];
+		return command && this.guard(() => this.edit(command));
+	}
+
+	changed() {
+		this.model.save_state(this.drawing.gui.get_view());
+		if (this.panels.run) this.panels.run = null;       // the machine that ran is another one
+		this.running = { active: [], transition: '' };
+		this.refresh();
+	}
+
+	refresh() {
+		const { data } = this.model, { type, id } = this.selection;
+		if ((type === 'state' && !data.states[id]) || (type === 'transition' && !data.transitions[id]) || (type === 'row' && !this.rowText(id, this.selection.line))) this.selection = { type: null };
+		this.dirty = this.text() !== this.saved;
+		$('dirty').hidden = !this.dirty;
+		$('title').textContent = this.path ? this.path.split(/[/\\]/).pop() : this.name;
+		document.title = `${this.dirty ? '• ' : ''}${this.name} – CHSM`;
+		$('empty').hidden = Object.keys(data.states).length > 1;
+		this.mark();
+		this.panels.force = true;
+		this.panels.edit();
+		this.panels.force = false;
+		clearTimeout(this.later);
+		this.later = setTimeout(() => this.guard(async () => {
+			await this.panels.check();
+			if (this.panels.tab === 'code' || this.panels.tab === 'run') await this.panels.show();
+		}), 250);
+	}
+
+	select(selection, show = false) {
+		this.selection = selection || { type: null };
+		this.mark();
+		if (this.panels.tab === 'edit' || (selection && !phone.matches)) { if (this.panels.tab === 'check' || this.panels.tab === 'run') this.panels.edit(); else this.panels.show(this.panels.tab === 'edit' || this.panels.tab === undefined ? 'edit' : this.panels.tab); }
+		if (show) {
+			if (phone.matches) this.pane('linear');
+			this.linear.show(this.selection);
+		}
+	}
+
+	mark() {
+		this.drawing.mark();
+		this.linear.render();
+	}
+
+	step(way) {
+		const view = this.drawing.gui.get_view(), before = this.model.data;
+		this.model[way]();
+		if (this.model.data === before) return;
+		this.drawing.gui.set_view(view);
+		this.drawing.redraw();
+		this.refresh();
+	}
+
+	// commands ---------------------------------------------------------------------------------------------
+	async do(name) {
+		switch (name) {
+			case 'undo': case 'redo': return this.step(name);
+			case 'save': return this.save();
+			case 'open': return this.files();
+			case 'new': return this.leave(() => this.load({ model: structuredClone(this.blank), name: 'machine', path: '' }));
+			case 'fit': return this.drawing.fit();
+			case 'arrange': await this.edit({ do: 'arrange' }); return this.drawing.fit();
+			case 'first': return this.edit({ do: 'add_state' });
+			case 'theme': return this.theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+			case 'panel': { const gone = document.body.classList.toggle('no-panel'); if (!narrow.matches) localStorage.setItem('chsm.panel', gone ? 'no' : 'yes'); return this.linear.render(); }
+			case 'help': return this.help();
+			default: return undefined;
+		}
+	}
+
+	leave(go) {
+		if (this.dirty && !confirm(`${this.name} has changes that are not saved. Leave them?`)) return undefined;
+		return go();
+	}
+
+	async save() {
+		if (!this.path) return this.files(true);
+		this.model.set_view(this.drawing.gui.get_view());
+		const { path, jobs = [] } = await call('save', { path: this.path, model: this.model.data, new: !!this.fresh });
+		Object.assign(this, { path, jobs, fresh: false, saved: this.text() });
+		this.refresh();
+		return this.say(`Saved: ${path}`);
+	}
+
+	/** The files dialog: to open, or to choose where to save. */
+	async files(save = false, at = this.path) {
+		const dialog = $('files'), list = h('div.list');
+		const name = h('input', { value: this.name, 'aria-label': 'Name of the file', spellcheck: 'false' });
+		const done = (work) => this.guard(async () => { await work(); dialog.close(); });
+		let here = '';
+		const go = async (path) => {
+			const found = await call('list', { path });
+			here = found.path;
+			const below = (f) => `${found.path}/${f}`;
+			where.textContent = found.path;
+			list.replaceChildren(...[found.up && h('button.folder', { onclick: () => this.guard(() => go(found.up)) }, '..'),
+				...found.roots.filter((r) => !found.path.startsWith(r)).map((r) => h('button.folder', { onclick: () => this.guard(() => go(r)) }, r)),
+				...found.folders.map((f) => h('button.folder', { onclick: () => this.guard(() => go(below(f))) }, f)),
+				...found.files.map((f) => h('button', { onclick: () => (save ? Object.assign(name, { value: f.replace(/\.\w+$/, '') })
+					: this.leave(() => done(async () => this.load(await call('open', { path: below(f) }))))) }, f)),
+				!found.files.length && !save && h('p', {}, 'No drawings in this folder.')].filter(Boolean));
 		};
-		this.file_name = '';
-		this.filepath = null;
-		this.is_opened_statemachine = null;
-
-		// Debug state
-		this.debug_active_states = [];  // state titles currently active
-
-		this.model.states().map(s => this.render_state(s), this);
-		this.model.transitions().map(t => this.render_transiton(t), this);
-
-		this.body = document.querySelector('body');
-		this.main = document.querySelector('main');
-
-		this.title = document.querySelector('#title');
-
-		this.body.addEventListener("keydown", event => {
-			if (!this.enable_keys) return;
-			if (event.isComposing || event.keyCode === 229) {
-				return;
-			}
-			this.dispatch('KEYDOWN', event);
+		const keep = () => done(async () => {
+			this.name = name.value.replace(/\.(html|qmodel)$/, '') || 'machine';
+			this.path = `${here}/${this.name}.html`;
+			this.fresh = true;
+			try { await this.save(); } catch (error) { this.path = ''; throw error; }
 		});
+		const where = h('div.where');
+		dialog.replaceChildren(h('h2', {}, save ? 'Save as' : 'Open'), where, list, save ? h('div.line', {}, name, h('button.primary', { onclick: keep }, 'Save'), h('button', { onclick: () => dialog.close() }, 'Cancel'))
+			: h('div.line', {}, h('span.space'), h('button', { onclick: () => dialog.close() }, 'Cancel')));
+		await go(at ? at.replace(/[/\\][^/\\]*$/, '') : '');
+		dialog.showModal();
+		if (save) name.select();
+	}
 
-		this.title_input = document.querySelector('#obj-label');
-		this.title_input.addEventListener('focus', e => this.dispatch('LABEL_FOCUS', e));
-		this.title_input.addEventListener('blur', e => this.dispatch('LABEL_BLUR', e));
+	help() {
+		const dialog = $('help');
+		dialog.replaceChildren(h('h2', {}, 'Keys'), h('div.list', {}, KEYS.map(([title, keys]) => h('div', {}, h('h3', {}, title), h('table', {}, keys.map(([k, t]) => h('tr', {}, h('td', {}, k), h('td', {}, t))))))),
+			h('div.line', {}, h('span.space'), h('button', { onclick: () => dialog.close() }, 'Close')));
+		dialog.showModal();
+	}
 
-		this.text_area = document.querySelector('#obj-text');
-		this.text_area.addEventListener('focus', e => this.dispatch('TEXT_FOCUS', e));
-		this.text_area.addEventListener('blur', e => this.dispatch('TEXT_BLUR', e));
-
-		this.sidebar = document.querySelector('#sidebar');
-
-		this.sidebar_handle = document.querySelector('#sidebar-handle');
-		this.sidebar_handle.addEventListener('mousedown', e => this.dispatch('SB_HANDLE_MDOWN', e));
-
-		this.sidebar_handle_text = document.querySelector('#sidebar-handle-text');
-		this.sidebar_handle_text.addEventListener('click', e => this.dispatch('SB_HANDLE_TEXT_CLICK', e));
-		this.sidebar_handle_text.addEventListener('mousedown', e => this.dispatch('SB_HANDLE_TEXT_MDOWN', e));
-
-		this.title_reset_btn = document.querySelector('#btn-label-reset');
-		this.title_reset_btn.addEventListener('click', e => this.dispatch('RESET_TITLE', e));
-
-		this.text_reset_btn = document.querySelector('#btn-text-reset');
-		this.text_reset_btn.addEventListener('click', e => this.dispatch('RESET_TEXT', e));
-
-		this.title_apply_btn = document.querySelector('#btn-label-apply');
-		this.title_apply_btn.addEventListener('click', e => this.dispatch('APPLY_TITLE', e));
-
-		this.text_apply_btn = document.querySelector('#btn-text-apply');
-		this.text_apply_btn.addEventListener('click', e => this.dispatch('APPLY_TEXT', e));
-
-		this.new_btn = document.querySelector('#btn-new');
-		this.new_btn.addEventListener('click', e => this.dispatch('NEW', e));
-
-		this.new_btn = document.querySelector('#btn-new-window');
-		this.new_btn.addEventListener('click', e => this.dispatch('NEW_WINDOW', e));
-
-		this.save_btn = document.querySelector('#btn-save');
-		this.save_btn.addEventListener('click', e => this.dispatch('SAVE', e));
-
-		this.open_btn = document.querySelector('#btn-open');
-		this.open_btn.addEventListener('click', e => this.dispatch('OPEN', e));
-
-		this.exit_btn = document.querySelector('#btn-exit');
-		this.exit_btn.addEventListener('click', e => this.dispatch('EXIT', e));
-
-		this.codegen_btn = document.querySelector('#btn-codegen');
-		this.codegen_btn.addEventListener('click', e => this.dispatch('CODE_GEN', e));
-
-		this.auto_save_cb = document.getElementById("cb-auto_save");
-
-		this.dark_mode_select = document.querySelector('#theme-selector');
-		this.dark_mode_select.addEventListener('change', e => {
-			if (this.dark_mode_select.value == true) {
-				this.dispatch('DARK_MODE', e)
-			}
-		});
-
-		// Debug panel elements
-		this.debug_port_input = document.getElementById('debug-port');
-		this.debug_connect_btn = document.getElementById('btn-debug-connect');
-		this.debug_disconnect_btn = document.getElementById('btn-debug-disconnect');
-		this.debug_status_el = document.getElementById('debug-status');
-		this.debug_active_list = document.getElementById('debug-active-states');
-		this.debug_var_table = document.getElementById('debug-variables');
-		this.debug_event_log = document.getElementById('debug-event-log');
-
-		this.debug_connect_btn.addEventListener('click', () => {
-			const port = parseInt(this.debug_port_input.value) || 9999;
-			eel.debug_start(port);
-			this.debug_connect_btn.style.display = 'none';
-			this.debug_disconnect_btn.style.display = '';
-		});
-
-		this.debug_disconnect_btn.addEventListener('click', () => {
-			eel.debug_stop();
-			this.debug_connect_btn.style.display = '';
-			this.debug_disconnect_btn.style.display = 'none';
-			this._debug_clear();
-		});
-
-		this.body.addEventListener('mousemove', event => {
-			this.mouse_pos = this.gui.get_absolute_pos(event);
-			this.dispatch('MOUSEMOVE', event);
-		});
-
-		this.body.addEventListener('mouseup', event => {
-			this.dispatch('MOUSEUP', event);
-		});
-
-		this.gui.svg.addEventListener('mousedown', event => {
-			if (event.ctrlKey) {
-				this.dispatch('DRAWING_CTRL_MDOWN', event);
-			}
-			else {
-				this.dispatch('DRAWING_MDOWN', event);
-			}
-		});
-		// -----------------------------------------------------------------------------
-
-		let initialDistance = null;
-
-		window.addEventListener('touchstart', function (e) {
-			if (e.touches.length == 2) { // ensure two fingers are used
-				// calculate the distance between two fingers
-				initialDistance = getDistanceBetweenTouches(e);
-			}
-		}, false);
-
-		window.addEventListener('touchmove', function (e) {
-			if (e.touches.length == 2) { // ensure two fingers are used
-				// calculate the distance between two fingers
-				const distance = getDistanceBetweenTouches(e);
-				// calculate the zoom level (distance / initialDistance)
-				const zoom = distance / initialDistance;
-				// apply the zoom to the element
-				handleZoom(zoom);
-				// update initialDistance for the next move
-				initialDistance = distance;
-			}
-		}, false);
-
-		// helper function to calculate the distance between two fingers
-		function getDistanceBetweenTouches(e) {
-			const [touch1, touch2] = e.touches;
-			return Math.hypot(touch2.pageX - touch1.pageX, touch2.pageY - touch1.pageY);
+	key(event) {
+		if (event.isComposing || document.querySelector('dialog[open]')) return;
+		const command = (event.ctrlKey || event.metaKey) && { s: 'save', o: 'open', z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()];
+		const writing = event.target.closest?.('input, textarea, select');
+		if (command && !(writing && (command === 'undo' || command === 'redo'))) {
+			event.preventDefault();
+			writing?.blur();                               // what was typed belongs to it
+			this.guard(() => this.do(command));
+			return;
 		}
-
-		// helper function to apply the zoom to the element
-		function handleZoom(zoom) {
-			const element = document.querySelector('#element-to-zoom');
-			element.style.transform = `scale(${zoom})`;
-		}
-
-		// -------------------------------------------------------------------------------------
-
-		this.inputElement = document.getElementById('input-to-update');
-		this.activeTextElement = null;
-
-		// this.get_state_text_elements();
-
-		this.inputElement.addEventListener('keydown', function (event) {
-			if (event.key === 'Enter') {
-				// Update the text element and hide the input
-				if (this.activeTextElement) {
-					this.activeTextElement.textContent = this.inputElement.value;
-					this.activeTextElement = null;
-				}
-				this.inputElement.style.display = 'none';
-			}
-		});
-
-		// Hide the input when it loses focus
-		this.inputElement.addEventListener('blur', function () {
-			this.inputElement.style.display = 'none';
-		});
-
-
-		this.gui.svg.addEventListener('click', event => {
-			this.dispatch('CLICK', event);
-		});
-
-		this.gui.svg.addEventListener('wheel', event => {
-			if (event.ctrlKey) {
-				this.dispatch('DRAWING_CTRL_WHEEL', event);
-			}
-			else if (event.shiftKey) {
-				this.dispatch('DRAWING_SHIFT_WHEEL', event);
-			}
-			else {
-				this.dispatch('DRAWING_WHEEL', event);
-			}
-		});
-
-		this.state = this.idle_state;
-
-		eel.startup()
-	}
-
-	showInput(element) {
-		console.log("Enter into dblclick callback");
-		// Set input value to the current text and show the input
-		this.inputElement.value = element.textContent;
-		this.inputElement.style.display = 'block';
-
-		// Position the input on top of the text element
-		const rect = element.getBoundingClientRect();
-		this.inputElement.style.left = rect.left + 'px';
-		this.inputElement.style.top = rect.top + 'px';
-
-		// Focus the input and select the text
-		this.inputElement.focus();
-		this.inputElement.select();
-
-		// Store a reference to the active text element
-		this.activeTextElement = element;
-	}
-
-	get_state_text_elements() {
-		const stateTitleElements = document.querySelectorAll('svg g .state_title, .state_text .function');
-		// const stateTitleElements = document.querySelectorAll('.state_drag_handle');
-		// Add the event listeners to each element
-		stateTitleElements.forEach((element) => {
-			// element.addEventListener('dblclick', this.showInput);
-			element.addEventListener('dblclick', e => function () { console.log({ element }); });
-		});
-	}
-
-	load_model(data, fname, fpath) {
-		this.gui.clear();
-		this.debug_active_states = [];  // clear debug highlights on model reload
-
-		this.model = new Model(JSON.parse(data));
-		this.model.states().map(s => this.render_state(s), this);
-		this.model.transitions().map(t => this.render_transiton(t), this);
-
-		this.gui.set_view(this.model.get_view());
-
-		this.file_name = fname;
-		this.filepath = fpath;
-		this.title.textContent = this.file_name;
-		document.title = this.file_name;
-
-		this.prop_editor = {
-			obj_id: null,
-			obj_type: null
-		};
-	}
-
-	push_transition_changes_to_gui() {
-		this.model.changes.trans_new.map(d => this.render_transiton(...d), this);
-
-		this.model.changes.trans_redraw.map(d => {
-			const [tr_id, tr] = d;
-			this.gui.redraw_path_with_arrow(tr_id, tr.vertices, tr.label, tr.label_pos);
-		}, this);
-
-		this.model.changes.trans_set_label.map(d => this.gui.paths[d[0]].set_label(this.model.chop_text(d[1].label)), this);
-
-		this.model.changes.trans_del.map(d => this.gui.delete_transition(d[0]), this);
-
-		this.model.changes.trans_set_label_pos.map(d => this.gui.paths[d[0]].set_label_pos(d[1]), this);
-	}
-
-	push_state_changes_to_gui() {
-		this.model.changes.state_new.map(d => this.render_state(...d), this);
-		this.model.changes.state_del.map(d => this.gui.delete_state(d[0]), this);
-		this.model.changes.state_move.map(d => this.gui.states[d[0]].move(d[1].pos), this);
-		this.model.changes.state_resize.map(d => this.gui.states[d[0]].resize(d[1].size), this);
-		this.model.changes.state_set_text.map(d => this.gui.states[d[0]].set_text(d[1].text.map(this.model.chop_text, this.model),), this);
-		this.model.changes.state_set_title.map(d => this.gui.states[d[0]].set_title(d[1].title), this);
-	}
-
-	push_model_changes_to_gui() {
-		this.push_transition_changes_to_gui();
-		this.push_state_changes_to_gui();
-
-		this.model.ack_changes();
-	}
-
-	dispatch(event, data) {
-		const start_state = this.state;
-
-		this.state(event, data);
-
-		this.push_model_changes_to_gui();
-
-		if ((this.state === this.idle_state) && (this.state !== start_state)) {
-			this.save_state();
-		}
-	}
-
-	undo() {
-		const view = this.model.undo();
-		this.gui.clear();
-
-		if (view !== null) {
-			this.gui.set_view(view);
-		}
-
-		this.model.states().map(s => this.render_state(s), this);
-		this.model.transitions().map(t => this.render_transiton(t), this);
-	}
-
-	redo() {
-		const view = this.model.redo();
-		this.gui.clear();
-
-		if (view !== null) {
-			this.gui.set_view(view);
-		}
-
-		this.model.states().map(s => this.render_state(s), this);
-		this.model.transitions().map(t => this.render_transiton(t), this);
-	}
-
-	save_state() {
-		if (this.model.save_state(this.gui.get_view())) {
-			this.title.textContent = '*' + this.file_name;
-		}
-	}
-
-	idle_state(event, data) {
-		//console.log('idle', event);
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'KeyS':
-						if (data.ctrlKey) {
-							data.stopPropagation();
-							data.preventDefault();
-							this.model.set_view(this.gui.get_view());
-							eel.save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-						}
-						else {
-							this.create_state(this.mouse_pos);
-							this.save_state();
-						}
-						break;
-
-					case 'KeyG':
-						if (data.ctrlKey) {
-							data.stopPropagation();
-							data.preventDefault();
-							this.model.set_view(this.gui.get_view());
-							eel.save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-							eel.genereate_code();
-						}
-						break;
-
-					case 'KeyI':
-						this.create_initial_state(this.mouse_pos);
-						this.save_state();
-						break;
-
-					case 'KeyT':
-						this.start_transition();
-						this.state = this.select_tr_start_state;
-						break;
-
-					case 'Tab':
-						data.preventDefault();
-						this.toggle_sidebar();
-						break;
-
-					case 'KeyD':
-					case 'Delete':
-						this.clear_sidebar();
-						this.start_delete_state_or_transition();
-						this.state = this.delete_st_or_tr_state;
-						this.model.transitions().map(t => this.gui.redraw_path_change_line_color(t, true));
-						break;
-
-
-					case 'KeyZ':
-						if (data.ctrlKey) {
-							this.undo();
-						}
-						break;
-
-					case 'KeyY':
-						if (data.ctrlKey) {
-							this.redo();
-						}
-						break;
-
-
-					case 'KeyU':
-						this.undo();
-						break;
-
-					case 'KeyR':
-						this.redo();
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				//console.log('idle', 'MOUSE_MOVE', data);
-				break;
-
-			case 'RESET_TITLE':
-				this.reset_title();
-				break
-
-			case 'RESET_TEXT':
-				this.reset_text();
-				break;
-
-			case 'APPLY_TITLE':
-				this.apply_title();
-				this.save_state();
-				break;
-
-			case 'APPLY_TEXT':
-				this.apply_text();
-				this.save_state();
-				break;
-
-			case 'LABEL_FOCUS':
-			case 'TEXT_FOCUS':
-				this.highlight_object();
-				this.enable_keys = false;
-				break;
-
-			case 'LABEL_BLUR':
-			case 'TEXT_BLUR':
-				this.enable_keys = true;
-				break;
-
-			case 'STATE_HEADER_M_DOWN':
-				this.state_drag_start(data.event, data.id, true);
-				this.state = this.state_dragging_state;
-				break;
-
-			case 'STATE_HEADER_SHIFT_M_DOWN':
-				this.state_drag_start(data.event, data.id, false);
-				this.state = this.state_dragging_state;
-				break;
-
-			case 'STATE_RESIZE':
-				this.state_resize_start(data.event, data.id);
-				this.state = this.state_resizing_state;
-				break;
-
-			case 'TR_M_DOWN':
-				this.trans_drag_start(data.event, data.id);
-				this.state = this.transition_dragging_state;
-				break;
-
-			case 'TR_LABEL_M_DOWN':
-				this.trans_label_drag_start(data.event, data.id);
-				this.state = this.transition_label_dragging_state;
-				break;
-
-			case 'TR_DBLCLICK':
-				this.trans_split(data.event, data.id);
-				this.save_state();
-				break;
-
-			case 'TXT_CLICK':
-				this.dim_object();
-				this.cache_text_changes();
-				this.prop_editor.obj_id = data.event.target.firstChild.textContent;
-				this.prop_editor.obj_type = 'text';
-				this.show_obj_text();
-				break;
-
-			case 'TR_CLICK':
-				data.event.stopPropagation();
-				this.dim_object();
-				this.drop_selection();
-				this.cache_text_changes();
-				this.prop_editor.obj_id = data.id;
-				this.prop_editor.obj_type = 'transition';
-				this.highlight_object();
-				this.show_obj_text();
-				break;
-
-			case 'STATE_HEADER_CLICK':
-				data.event.stopPropagation();
-				if (!this.model.selection.has(data.id)) {
-					this.dim_object();
-				}
-				this.drop_selection();
-				this.cache_text_changes();
-				this.prop_editor.obj_id = data.id;
-				this.prop_editor.obj_type = 'state';
-				this.highlight_object();
-				this.show_obj_text();
-				break;
-
-			case 'STATE_HEADER_CTRL_CLICK':
-				data.event.stopPropagation();
-				this.dim_object();
-				this.select_state(data.id);
-				break;
-
-			case 'TR_SHIFT_CLICK':
-				{
-					const p = this.gui.get_absolute_pos(data.event);
-					this.model.transition_restart_from_pos(data.id, p);
-					this.start_transition();
-					this.gui.paths[data.id].add_handle_class('transition_handle_highlight_draw');
-					this.tr_draw_data.trans_id = data.id;
-					this.state = this.transition_drawing_state;
-				}
-				break;
-
-			case 'CLICK':
-				this.dim_object();
-				this.drop_selection();
-				this.cache_text_changes();
-				break;
-
-			case 'SB_HANDLE_MDOWN':
-				data.stopPropagation();
-				this.state = this.sidebar_resizing_state;
-				break;
-
-			case 'SB_HANDLE_TEXT_MDOWN':
-				data.stopPropagation();
-				break;
-
-			case 'SB_HANDLE_TEXT_CLICK':
-				data.stopPropagation();
-				data.preventDefault();
-				this.toggle_sidebar();
-				break;
-
-			case 'DRAWING_CTRL_WHEEL':
-				{
-					data.stopPropagation();
-					data.preventDefault();
-					const p = this.gui.get_absolute_pos(data);
-					if (data.deltaY < 0) {
-						this.gui.zoom_in(p);
-					}
-					else {
-						this.gui.zoom_out(p);
-					}
-				}
-				break;
-
-			case 'DRAWING_WHEEL':
-				{
-					data.stopPropagation();
-					data.preventDefault();
-					if (data.deltaY < 0) {
-						this.gui.pan_up();
-					}
-					else {
-						this.gui.pan_down();
-					}
-				}
-				break;
-
-			case 'DRAWING_SHIFT_WHEEL':
-				{
-					data.stopPropagation();
-					data.preventDefault();
-					if (data.deltaY < 0) {
-						this.gui.pan_right();
-					}
-					else {
-						this.gui.pan_left();
-					}
-				}
-				break;
-
-			case 'DRAWING_CTRL_MDOWN':
-				this.state_drag_start(data, '__top__', true);
-				this.state = this.state_dragging_state;
-				break;
-
-			case 'NEW':
-				eel.create_project();
-				break;
-
-			case 'NEW_WINDOW':
-				eel.open_window();
-				break;
-
-			case 'OPEN':
-				eel.open_file();
-				this.is_opened_statemachine = "opened";
-				break;
-
-			case 'SAVE':
-				this.model.set_view(this.gui.get_view());
-				eel.save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-				break;
-
-			case 'AUTO_SAVE':
-				this.model.set_view(this.gui.get_view());
-				eel.save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-				break;
-
-			case 'CODE_GEN':
-				this.model.set_view(this.gui.get_view());
-				eel.save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-				eel.genereate_code();
-				break;
-
-			case 'DARK_MODE':
-				// eel.switch_to_dark_mode();
-				break;
-
-			case 'EXIT':
-				window.close();
-				if (this.is_opened_statemachine) {
-					this.model.set_view(this.gui.get_view());
-					eel.save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-				}
-				eel.exit_program();
-				break;
-
-			case 'SAVE_RESULT':
-				console.log(data);
-				this.file_name = data.filename;
-				this.title.textContent = this.file_name;
-				this.filepath = data.filepath;
-				break;
-
-			case 'CODEGEN_RESULT':
-				console.log(data);
-				break;
-
-			case 'DEBUG_STATUS':
-				this._debug_update_status(data);
-				break;
-
-			case 'DEBUG_UPDATE':
-				this._debug_handle_message(data);
-				break;
-		}
-	}
-
-	clear_sidebar() {
-		this.dim_object();
-		this.cache_text_changes();
-		this.clear_text_inputs();
-		this.prop_editor.obj_id = null;
-		this.prop_editor.obj_type = null;
-	}
-
-	toggle_sidebar() {
-		this.sidebar.hidden = !this.sidebar.hidden;
-		this.sidebar_handle_text.textContent = this.sidebar.hidden ? '>' : '<';
-	}
-
-	sidebar_resizing_state(event, data) {
-		//console.log('resize', event);
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				data.preventDefault();
-				data.stopPropagation();
-				if (!this.sidebar.hidden) {
-					this.sidebar.style.flex = `0 0 ${(data.x - this.sidebar.getBoundingClientRect().left - 10)}px`;
-				}
-				break
-
-			case 'MOUSEUP':
-				this.gui.set_cursor('auto');
-				this.state = this.idle_state;
-				break;
-		}
-	}
-
-	highlight_state(state_id) {
-		this.gui.states[state_id].add_border_class('state_border_highlight');
-	}
-
-	dim_state(state_id) {
-		this.gui.states[state_id].remove_border_class('state_border_highlight');
-	}
-
-	drop_selection() {
-		for (let state_id of this.model.selection) {
-			this.dim_state(state_id);
-		}
-		this.model.drop_selection();
-	}
-
-	select_state(state_id) {
-		for (let state_id of this.model.selection) {
-			this.dim_state(state_id);
-		}
-
-		this.model.select_state(state_id);
-
-		for (let state_id of this.model.selection) {
-			this.highlight_state(state_id);
-		}
-	}
-
-	highlight_object() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		if (obj_type === 'state') {
-			this.highlight_state(obj_id);
-			this.sidebar.style.background = '(--color-bg-highlight))';
-		}
-		else if (obj_type === 'transition') {
-			this.gui.paths[obj_id].add_handle_class('transition_handle_highlight_edit');
-			this.sidebar.style.background = '(--color-bg-highlight))';
-		}
-	}
-
-	dim_object() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		if ((obj_type === 'state') && (obj_id in this.gui.states)) {
-			this.dim_state(obj_id);
-		}
-		else if ((obj_type === 'transition') && (obj_id in this.gui.paths)) {
-			this.gui.paths[obj_id].remove_handle_class('transition_handle_highlight_edit');
-		}
-
-		this.sidebar.style.background = '(--color-bg))';
-	}
-
-	reset_title() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		if (obj_type === 'state') {
-			const text = this.model.reset_state_title(obj_id);
-			this.title_input.value = text.title;
-		}
-		else if (obj_type === 'transition') {
-			this.title_input.value = this.model.reset_transition_label(obj_id);
-		}
-	}
-
-	apply_title() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		switch (obj_type) {
-			case 'state':
-				this.model.apply_state_title(obj_id, this.title_input.value);
-				break;
-
-			case 'transition':
-				this.model.apply_transition_label(obj_id, this.title_input.value);
-				break;
-		}
-	}
-
-	reset_text() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		if (obj_type === 'state') {
-			const text = this.model.reset_state_text(obj_id);
-			this.text_area.value = text.text;
-		}
-	}
-
-	apply_text() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		switch (obj_type) {
-			case 'state':
-				this.model.apply_state_text(obj_id, this.text_area.value);
-				break;
-		}
-	}
-
-	cache_text_changes() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		switch (obj_type) {
-			case 'state':
-				const state_text = { title: this.title_input.value, text: this.text_area.value };
-				this.model.cache_state_text(obj_id, state_text);
-				break;
-
-			case 'transition':
-				this.model.cache_transition_label(obj_id, this.title_input.value);
-				break;
-
-			case 'text':
-				this.model.cache_note_text(obj_id, this.text_area.value);
-				break;
-		}
-	}
-
-	show_state_text(state_id) {
-		const text = this.model.get_state_text(state_id);
-
-		this.title_input.disabled = false;
-		this.title_input.value = text.title;
-		this.text_area.disabled = false;
-		this.text_area.value = text.text;
-	}
-
-	show_transition_text(tr_id) {
-		this.title_input.disabled = false;
-		this.title_input.value = this.model.get_transition_text(tr_id);
-		this.text_area.value = '';
-		this.text_area.disabled = true;
-	}
-
-	show_note_text(obj_id) {
-		this.title_input.disabled = true;
-		this.title_input.value = obj_id;
-		this.text_area.disabled = false;
-		this.text_area.value = this.model.get_note_text(obj_id);
-	}
-
-	clear_text_inputs() {
-		this.title_input.disabled = false;
-		this.title_input.value = '';
-		this.text_area.disabled = false;
-		this.text_area.value = '';
-	}
-
-	show_obj_text() {
-		const { obj_id, obj_type } = this.prop_editor;
-
-		switch (obj_type) {
-			case 'state':
-				this.show_state_text(obj_id);
-				break;
-
-			case 'transition':
-				this.show_transition_text(obj_id);
-				break;
-
-			case 'text':
-				this.show_note_text(obj_id);
-				break;
-		}
-	}
-
-	start_transition() {
-		this.gui.set_cursor('crosshair');
-	}
-
-	start_delete_state_or_transition() {
-		this.gui.set_cursor('crosshair');
-	}
-
-	select_tr_start_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-				}
-				break;
-
-			case 'STATE_BORDER_CLICK':
-				data.event.stopPropagation();
-				const pos = this.gui.get_state_rel_pos(data.event, data.id);
-				const tr_id = this.model.set_transition_start(data.id, pos);
-				if (tr_id !== '') {
-					this.tr_draw_data.trans_id = tr_id;
-					this.render_transiton(tr_id);
-					this.state = this.transition_drawing_state;
-					this.gui.paths[tr_id].add_handle_class('transition_handle_highlight_draw');
-				}
-				break;
-		}
-	}
-
-	delete_st_or_tr_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.leave_delete_state();
-						break;
-				}
-				break;
-
-			case 'TR_M_DOWN':								//deleting a transition
-				this.model.delete_transition(data.id);
-				this.leave_delete_state();
-				break;
-
-			case 'STATE_HEADER_M_DOWN':							//deleting a state
-				this.model.delete_state(data.id);
-				this.leave_delete_state();
-				break;
-
-			case 'STATE_HEADER_M_OVER':
-				this.gui.states[data.id].add_border_class('state_border_deleting');
-				break;
-
-			case 'STATE_HEADER_M_LEAVE':
-				this.gui.states[data.id].remove_border_class('state_border_deleting');
-				break;
-		}
-	}
-
-	leave_delete_state() {
-		this.gui.set_cursor('auto');
-		this.state = this.idle_state;
-		this.model.transitions().map(t => this.gui.redraw_path_change_line_color(t, false));
-	}
-
-	transition_drawing_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.model.delete_transition(this.tr_draw_data.trans_id);
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-
-					case 'Space':
-						this.model.switch_transition_elbow(this.tr_draw_data.trans_id, this.mouse_pos);
-						break;
-
-					case 'Backspace':
-						data.preventDefault();
-						this.model.remove_transition_vertex(this.tr_draw_data.trans_id, this.mouse_pos);
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				this.model.set_transition_endpoint(this.tr_draw_data.trans_id, this.mouse_pos);
-				break
-
-			case 'CLICK':
-				this.model.add_transition_vertex(this.tr_draw_data.trans_id);
-				break;
-
-			case 'STATE_BORDER_CLICK':
-				data.event.stopPropagation();
-				const pos = this.gui.get_state_rel_pos(data.event, data.id);
-				if (this.model.set_transition_end(this.tr_draw_data.trans_id, data.id, pos)) {
-					this.gui.set_cursor('auto');
-					this.state = this.idle_state;
-					this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
-				}
-				break;
-		}
-	}
-
-	transition_dragging_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				this.trans_drag(data);
-				break
-
-			case 'MOUSEUP':
-				this.trans_drag_end(data);
-				this.state = this.idle_state;
-				break;
-		}
-	}
-
-	transition_label_dragging_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				this.trans_label_drag(data);
-				break
-
-			case 'MOUSEUP':
-				this.trans_label_drag_end(data);
-				this.state = this.idle_state;
-				break;
-		}
-	}
-
-	state_resizing_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				this.state_resize(data);
-				break
-
-			case 'MOUSEUP':
-				this.state_resize_end(data);
-				this.state = this.idle_state;
-				break;
-		}
-	}
-
-	state_dragging_state(event, data) {
-		switch (event) {
-			case 'KEYDOWN':
-				switch (data.code) {
-					case 'Escape':
-						this.gui.set_cursor('auto');
-						this.state = this.idle_state;
-						break;
-				}
-				break;
-
-			case 'MOUSEMOVE':
-				this.state_drag(data);
-				break
-
-			case 'MOUSEUP':
-				this.state_drag_end(data);
-				this.state = this.idle_state;
-				break;
-		}
-	}
-
-	// ---- Debug channel methods ----
-
-	_debug_find_state_id_by_title(title) {
-		for (const [id, s] of Object.entries(this.model.data.states)) {
-			if (s.title === title) return id;
-		}
-		return null;
-	}
-
-	_debug_clear_active_highlights() {
-		for (const title of this.debug_active_states) {
-			const id = this._debug_find_state_id_by_title(title);
-			if (id && id in this.gui.states) {
-				this.gui.states[id].remove_border_class('state_border_debug_active');
-			}
-		}
-		this.debug_active_states = [];
-	}
-
-	_debug_set_active_states(titles) {
-		this._debug_clear_active_highlights();
-		this.debug_active_states = titles || [];
-
-		for (const title of this.debug_active_states) {
-			const id = this._debug_find_state_id_by_title(title);
-			if (id && id in this.gui.states) {
-				this.gui.states[id].add_border_class('state_border_debug_active');
-			}
-		}
-
-		// Update sidebar list
-		this.debug_active_list.innerHTML = '';
-		for (const title of this.debug_active_states) {
-			const li = document.createElement('li');
-			li.classList.add('debug-active-item');
-			li.textContent = title;
-			this.debug_active_list.appendChild(li);
-		}
-	}
-
-	_debug_set_variables(vars) {
-		// Keep header row, replace body
-		while (this.debug_var_table.rows.length > 1) {
-			this.debug_var_table.deleteRow(1);
-		}
-		for (const [name, value] of Object.entries(vars || {})) {
-			const row = this.debug_var_table.insertRow();
-			row.insertCell().textContent = name;
-			row.insertCell().textContent = JSON.stringify(value);
-		}
-	}
-
-	_debug_add_event_log(msg) {
-		const li = document.createElement('li');
-		const name = msg.name || '?';
-		const payload = msg.data ? ` ${msg.data}` : '';
-		li.textContent = `${name}${payload}`;
-		this.debug_event_log.appendChild(li);
-		// auto-scroll
-		this.debug_event_log.scrollTop = this.debug_event_log.scrollHeight;
-		// cap entries
-		while (this.debug_event_log.children.length > 200) {
-			this.debug_event_log.removeChild(this.debug_event_log.firstChild);
-		}
-	}
-
-	_debug_handle_message(msg) {
-		if (!msg || !msg.type) return;
-
-		switch (msg.type) {
-			case 'state':
-				this._debug_set_active_states(msg.active);
-				break;
-			case 'variables':
-				this._debug_set_variables(msg.vars);
-				break;
-			case 'event':
-				this._debug_add_event_log(msg);
-				break;
-			case 'reset':
-				this._debug_clear();
-				break;
-		}
-	}
-
-	_debug_update_status(data) {
-		if (data.connected) {
-			this.debug_status_el.textContent = 'Connected';
-			this.debug_status_el.className = 'debug-status-on';
-		} else if (data.listening) {
-			this.debug_status_el.textContent = `Listening on :${data.port}...`;
-			this.debug_status_el.className = 'debug-status-listening';
-		} else {
-			this.debug_status_el.textContent = 'Disconnected';
-			this.debug_status_el.className = 'debug-status-off';
-			if (data.error) {
-				this.debug_status_el.textContent = `Error: ${data.error}`;
-			}
-		}
-	}
-
-	_debug_clear() {
-		this._debug_clear_active_highlights();
-		this.debug_active_list.innerHTML = '';
-		while (this.debug_var_table.rows.length > 1) {
-			this.debug_var_table.deleteRow(1);
-		}
-		this.debug_event_log.innerHTML = '';
-	}
-
-	// ---- End debug methods ----
-
-	set_state_text(state_id, text) {
-		this.model.set_state_text(state_id, text);
-		this.push_model_changes_to_gui();
-	}
-
-	create_state(pos) {
-		this.model.make_new_state(pos);
-	}
-
-	create_initial_state(pos) {
-		this.model.make_new_initial_state(pos);
-	}
-
-	state_drag_start(evt, state_id, drag_substates) {
-		evt.preventDefault();
-		const [ex, ey] = this.gui.get_absolute_pos(evt);
-		const [sx, sy] = this.model.get_state(state_id).pos;
-		this.drag_data.offset = [ex - sx, ey - sy];
-		this.drag_data.state_id = state_id;
-		this.drag_data.drag_substates = drag_substates;
-	}
-
-	state_resize_start(evt, state_id) {
-		evt.preventDefault();
-
-		this.resize_data.transitions = this.model.state_transitions(state_id);
-		this.resize_data.state_id = state_id;
-	}
-
-	state_resize(evt) {
-		evt.preventDefault();
-		const state_id = this.resize_data.state_id;
-		const size = this.gui.get_state_rel_pos(evt, state_id);
-		this.model.resize_state(state_id, size);
-	}
-
-	state_resize_end(evt) {
-		evt.preventDefault();
-	}
-
-	state_drag(evt) {
-		evt.preventDefault();
-		const [ex, ey] = this.gui.get_absolute_pos(evt);
-		const [ox, oy] = this.drag_data.offset;
-		const pos = [ex - ox, ey - oy];
-		const state_id = this.drag_data.state_id;
-		this.model.move_state(state_id, pos, this.drag_data.drag_substates);
-	}
-
-	state_drag_end(evt) {
-		evt.preventDefault();
-		this.model.update_parents();
-	}
-
-	render_state(state_id, state_data = null) {
-		const state = state_data !== null ? state_data : this.model.get_state(state_id);
-
-		const params = {
-			id: state_id,
-			title: state.title,
-			pos: state.pos,
-			size: state.size,
-			strings: state.text.map(this.model.chop_text, this.model),
-			type: state.type,
-			text_height: this.model.options.text_height,
-			on_header_mouse_down: evt => {
-				if (evt.shiftKey) {
-					this.dispatch('STATE_HEADER_SHIFT_M_DOWN', { event: evt, id: state_id });
-				}
-				else {
-					this.dispatch('STATE_HEADER_M_DOWN', { event: evt, id: state_id });
-				}
-			},
-			on_header_click: evt => {
-				if (evt.ctrlKey) {
-					this.dispatch('STATE_HEADER_CTRL_CLICK', { event: evt, id: state_id })
-				}
-				else {
-					this.dispatch('STATE_HEADER_CLICK', { event: evt, id: state_id })
-				}
-			},
-			on_corner_mouse_down: evt => this.dispatch('STATE_RESIZE', { event: evt, id: state_id }),
-			on_border_click: evt => this.dispatch('STATE_BORDER_CLICK', { event: evt, id: state_id }),
-			on_header_mouse_over: evt => this.dispatch('STATE_HEADER_M_OVER', { event: evt, id: state_id }),
-			on_header_mouse_leave: evt => this.dispatch('STATE_HEADER_M_LEAVE', { event: evt, id: state_id }),
-			on_txt_click: evt => this.dispatch('TXT_CLICK', { event: evt }),
-		};
-
-		this.gui.render_state(params);
-	}
-
-	trans_drag_start(evt, trans_id) {
-		evt.preventDefault();
-
-		const p = this.gui.get_absolute_pos(evt);
-		const line = this.model.transition_get_line_index(trans_id, p);
-
-		this.drag_data.trans_id = trans_id;
-		this.drag_data.line = line;
-		this.drag_data.label_width = this.gui.get_path_label_size(trans_id)[0];
-		this.gui.paths[trans_id].add_handle_class('transition_handle_highlight_drag');
-		this.gui.set_cursor('grab');
-	}
-
-	trans_split(evt, trans_id) {
-		evt.preventDefault();
-
-		const p = this.gui.get_absolute_pos(evt);
-		this.model.transition_split(trans_id, p);
-	}
-
-	trans_drag(evt) {
-		evt.preventDefault();
-
-		const p = this.gui.get_absolute_pos(evt);
-		const trans_id = this.drag_data.trans_id;
-		const line = this.drag_data.line;
-		this.model.transition_drag(trans_id, line, p, this.drag_data.label_width);
-	}
-
-	trans_drag_end(evt) {
-		evt.preventDefault();
-		this.model.simplify_tr_path(this.drag_data.trans_id);
-		this.gui.paths[this.drag_data.trans_id].remove_handle_class('transition_handle_highlight_drag');
-		this.gui.set_cursor('auto');
-	}
-
-	trans_label_drag_start(evt, trans_id) {
-		evt.preventDefault();
-
-		const [ex, ey] = this.gui.get_absolute_pos(evt);
-		const [sx, sy] = this.model.get_transition(trans_id).label_pos;
-		this.drag_data.offset = [ex - sx, ey - sy];
-		this.drag_data.trans_id = trans_id;
-		this.gui.set_cursor('grab');
-	}
-
-	trans_label_drag(evt) {
-		evt.preventDefault();
-		const [ex, ey] = this.gui.get_absolute_pos(evt);
-		const [ox, oy] = this.drag_data.offset;
-		const pos = [ex - ox, ey - oy];
-
-		const trans_id = this.drag_data.trans_id;
-		this.model.transition_label_drag(trans_id, pos);
-	}
-
-	trans_label_drag_end(evt) {
-		evt.preventDefault();
-		this.gui.set_cursor('auto');
-	}
-
-	render_transiton(trans_id, tr_data = null) {
-		const tr = tr_data !== null ? tr_data : this.model.get_transition(trans_id);
-
-		const params = {
-			id: trans_id,
-			vertices: tr.vertices,
-			label: this.model.chop_text(tr.label),
-			label_pos: tr.label_pos,
-			on_mousedown: evt => this.dispatch('TR_M_DOWN', { event: evt, id: trans_id }),
-			on_dblclick: evt => this.dispatch('TR_DBLCLICK', { event: evt, id: trans_id }),
-			on_click: evt => {
-				if (evt.shiftKey) {
-					this.dispatch('TR_SHIFT_CLICK', { event: evt, id: trans_id });
-				}
-				else {
-					this.dispatch('TR_CLICK', { event: evt, id: trans_id });
-				}
-			},
-			on_label_mousedown: evt => this.dispatch('TR_LABEL_M_DOWN', { event: evt, id: trans_id }),
-			on_txt_click: evt => this.dispatch('TXT_CLICK', { event: evt })
-		};
-
-		this.gui.render_transition(params);
+		if (writing || (event.target.closest?.('button, #panel') && ['Enter', ' ', 'Tab'].includes(event.key))) return;
+		if (event.key === '?') { this.help(); return; }
+		const linear = document.body.dataset.view === 'linear' || (document.body.dataset.view === 'both' && this.focus === 'linear');
+		if ((linear ? this.linear : this.drawing).key(event)) event.preventDefault();
 	}
 }
 
-window.addEventListener('DOMContentLoaded', event => { window.app = new App(state_machine) });
-
-eel.expose(load_json); // Expose this function to Python
-function load_json(data, filename, filepath) {
-	window.app.load_model(data, filename, filepath);
-	window.app.get_state_text_elements();
-}
-
-eel.expose(send_event);
-function send_event(event, data) {
-	window.app.dispatch(event, data);
-}
+const start = await call('start').catch((error) => { $('toast').textContent = error.message; $('toast').className = 'shown error'; throw error; });
+const editor = window.editor = new Editor(start);
+editor.theme(query.get('theme') || localStorage.getItem('chsm.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+if (narrow.matches || localStorage.getItem('chsm.panel') === 'no') document.body.classList.add('no-panel');
+editor.view(localStorage.getItem('chsm.view') || 'both');
+editor.pane('drawing');
+editor.panels.show('edit');
+editor.drawing.gui.set_view({ translate: [80, 30], scale: 10 });
+editor.refresh();
+const first = query.get('open') || start.opened;
+if (first) editor.guard(async () => editor.load(await call('open', { path: first })));

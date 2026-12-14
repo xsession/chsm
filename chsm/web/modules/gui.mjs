@@ -3,7 +3,7 @@ export class Gui {
 	constructor(view)
 	{
 		this.drawing = document.querySelector('#drawing');
-		this.svg = document.querySelector('svg');
+		this.svg = document.querySelector('#paper');
 		this.paths = {};
 		this.states = {};
 		this.options = {

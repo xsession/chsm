@@ -1,267 +1,105 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-    <title>CHSM</title>
-    <link rel="stylesheet" type="text/css" href="main.css">
-    <link rel="stylesheet" type="text/css" href="drawing.css">
-    <link rel="stylesheet" id="theme_sheet" type="text/css" href="themes/default.css">
-    <script type="text/javascript" src="eel.js"></script>
-    <script type='module' src="./main.js"></script>
-    <style>
-        #input-to-update {
-          display: none;
-          position: absolute;
-        }
-      </style>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>CHSM</title>
+	<link rel="icon" href="favicon.ico">
+	<link rel="stylesheet" href="themes/default.css">
+	<link rel="stylesheet" href="drawing.css">
+	<link rel="stylesheet" href="main.css">
+	<script type="module" src="main.js"></script>
 </head>
+<body data-view="both" data-pane="drawing">
+	<header class="bar">
+		<button id="file-name" class="file" title="Open another drawing (Ctrl+O)"><b>CHSM</b><span id="title">new machine</span><i id="dirty" hidden aria-label="not saved"></i></button>
+		<div class="group files">
+			<button data-do="new" title="New drawing">New</button>
+			<button data-do="open" title="Open (Ctrl+O)">Open</button>
+			<button data-do="save" title="Save (Ctrl+S)" class="primary">Save</button>
+		</div>
+		<div class="group">
+			<button data-do="undo" class="icon" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 20 20"><path d="M7 4 3 8l4 4M3 8h9a4 4 0 0 1 0 8H8"/></svg></button>
+			<button data-do="redo" class="icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 20 20"><path d="m13 4 4 4-4 4M17 8H8a4 4 0 0 0 0 8h4"/></svg></button>
+		</div>
+		<div class="segments" role="radiogroup" aria-label="View">
+			<button data-view="drawing" role="radio">Drawing</button>
+			<button data-view="both" role="radio">Both</button>
+			<button data-view="linear" role="radio">Linear</button>
+		</div>
+		<span class="space"></span>
+		<button data-do="theme" class="icon" title="Light or dark" aria-label="Light or dark"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><path d="M10 4a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
+		<button data-do="help" class="icon" title="Keys (?)" aria-label="Keys">?</button>
+		<button data-do="panel" class="icon" id="panel-button" title="Show or hide the panel" aria-label="Panel"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12 4v12"/></svg></button>
+	</header>
 
-<body>
-    <div class='wrapper'>
-        <nav id='sidebar'>
-            <ul class='props'>
-                <li>
-                    <h4 contenteditable="true" id='title'>CHSM</h4>
-                </li>
-                <li>
-                    <div id='btn-new' class='button' alt='Create new project.'>New Module</div>
-                </li>
-                <li>
-                    <div id='btn-new-window' class='button' alt='Open a new window.'>New Window</div>
-                </li>
-                <li>
-                    <div id='btn-open' class='button' alt='Open a .h file.'>Open</div>
-                </li>
-                <li>
-                    <div id='btn-codegen' class='button' alt='Generate code files.'>Code gen</div>
-                </li>
-                <li>
-                    <div id='btn-save' class='button' alt='Save the state machine in html format.'>Save</div>
-                </li>
-                <li>
-                    <div id='btn-exit' class='button' alt='Exit from the program.'>Exit</div>
-                </li>
-                <li>&nbsp</li>
-                <li class='row'>
-                    <span class='row-title'>Label</span>
-                    <div id='btn-label-reset' class='button-inline'>Reset</div>
-                    <div id='btn-label-apply' class='button-inline'>Apply</div>
-                </li>
-                <li><input type="text" id='obj-label'></li>
-                <li>&nbsp</li>
-                <li class='row'>
-                    <span class='row-title'>Text</span>
-                    <div id='btn-text-reset' class='button-inline'>Reset</div>
-                    <div id='btn-text-apply' class='button-inline'>Apply</div>
-                </li>
-                <li><input type="color" id="color_picker"></li>
-                <li><textarea id='obj-text'></textarea></li>
-                <li>&nbsp</li>
-                <details>
-                    <summary>Settings</summary>
-                    <fieldset>
-                        <li class="checkbox-lable">
-                            <label for=cb-auto_save>Autosave</label>
-                            <input type="checkbox" id='cb-auto_save'>
-                        </li>
-                        <li class="checkbox-lable">
-                            <label for="theme-selector">Themes</label>
-                            <select name="theme-selector" id="theme-selector">
-								<option value="default">Default</option>
-								<option value="solarized_dark">Dark solarized</option>
-								<option value="solarized_light">Light solarized</option>
-							</select>
-                        </li>
-                    </fieldset>
-                </details>
-                <li>&nbsp</li>
-                <details >
-                    <summary>Help</summary>
-                    <fieldset id="help_details">
-                        <li>
-                            <table>
-                                <tr>
-                                    <th>Action</th>
-                                    <th>Command</th>
-                                </tr>
-                                <tr>
-                                    <td>Create state</td>
-                                    <td>s</td>
-                                </tr>
-                                <tr>
-                                    <td>Create initial state</td>
-                                    <td>i</td>
-                                </tr>
-                                <tr>
-                                    <td>Draw a transition</td>
-                                    <td>t</td>
-                                </tr>
-                                <tr>
-                                    <td>Switch transition corner</td>
-                                    <td>space</td>
-                                </tr>
-                                <tr>
-                                    <td>Delete last transition vertex</td>
-                                    <td>backspace</td>
-                                </tr>
-                                <tr>
-                                    <td>Delete object</td>
-                                    <td>d</td>
-                                </tr>
-                                <tr>
-                                    <td>Toggle sidebar</td>
-                                    <td>tab</td>
-                                </tr>
-                                <tr>
-                                    <td>Zoom in/out</td>
-                                    <td>Ctrl+Wheel</td>
-                                </tr>
-                                <tr>
-                                    <td>Pan drawing</td>
-                                    <td>Ctrl+Drag</td>
-                                </tr>
-                                <tr>
-                                    <td>Save</td>
-                                    <td>Ctrl+S</td>
-                                </tr>
-                                <tr>
-                                    <td>Code generation</td>
-                                    <td>Ctrl+G</td>
-                                </tr>
-                                <tr>
-                                    <td>Undo</td>
-                                    <td>u, Ctrl+Z</td>
-                                </tr>
-                                <tr>
-                                    <td>Redo</td>
-                                    <td>r, Ctrl+Y</td>
-                                </tr>
-                                <tr>
-                                    <td>Redraw transition</td>
-                                    <td>Shift+click</td>
-                                </tr>
-                                <tr>
-                                    <td>Split transition segment</td>
-                                    <td>Doubleclick</td>
-                                </tr>
-                                <tr>
-                                    <td>Select multiple states</td>
-                                    <td>Ctrl+click</td>
-                                </tr>
-                                <tr>
-                                    <td>Move state without substates</td>
-                                    <td>Shift+drag state</td>
-                                </tr>
-                            </table>
-                        </li>
-                    </fieldset>
-                </details>
-                <li>&nbsp</li>
-                <details id="debug-panel">
-                    <summary>Debug</summary>
-                    <fieldset id="debug_details">
-                        <li class="row">
-                            <label for="debug-port">Port</label>
-                            <input type="number" id="debug-port" value="9999" style="width:60px">
-                            <div id="btn-debug-connect" class="button-inline">Connect</div>
-                            <div id="btn-debug-disconnect" class="button-inline" style="display:none">Stop</div>
-                        </li>
-                        <li>
-                            <span id="debug-status" class="debug-status-off">Disconnected</span>
-                        </li>
-                        <li>&nbsp</li>
-                        <li><strong>Active States</strong></li>
-                        <li>
-                            <ul id="debug-active-states" class="debug-list"></ul>
-                        </li>
-                        <li>&nbsp</li>
-                        <li><strong>Variables</strong></li>
-                        <li>
-                            <table id="debug-variables" class="debug-var-table">
-                                <tr><th>Name</th><th>Value</th></tr>
-                            </table>
-                        </li>
-                        <li>&nbsp</li>
-                        <li><strong>Event Log</strong></li>
-                        <li>
-                            <ul id="debug-event-log" class="debug-list debug-event-log"></ul>
-                        </li>
-                    </fieldset>
-                </details>
-            </ul>
-        </nav>
-        <div id='sidebar-handle'><span id='sidebar-handle-text'>&lt<span></div>
-		<main class='main'>
-			<svg height="100%" width="100%">
-				<g display='none'>
-					<path id='arrow' d='M 0 0 L 0.9 -0.4 L 0.9 0.4 Z' class='arrow_template'/>
-				</g>
-				<g id='drawing' transform='translate(10, 10) scale(10, 10)'>
-				</g>
+	<main id="work">
+		<section id="drawing-pane" class="pane" tabindex="0" aria-label="Drawing">
+			<div class="tools" role="toolbar" aria-label="Drawing tools">
+				<button data-tool="state" title="State (s)"><svg viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="10" rx="2"/><path d="M3 8.5h14"/></svg></button>
+				<button data-tool="initial" title="Initial state (i)"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2.5" fill="currentColor"/><path d="M8 10h8m-3-3 3 3-3 3"/></svg></button>
+				<button data-tool="transition" title="Transition (t): from border to border"><svg viewBox="0 0 20 20"><path d="M4 15V7h11m-3-3 3 3-3 3"/></svg></button>
+				<button data-tool="delete" title="Delete (d)"><svg viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg></button>
+				<hr>
+				<button data-zoom="1.25" title="Closer (Ctrl+wheel)">+</button>
+				<button data-zoom="0.8" title="Farther">−</button>
+				<button data-do="fit" title="Show all (f)"><svg viewBox="0 0 20 20"><path d="M4 8V4h4m4 0h4v4m0 4v4h-4m-4 0H4v-4"/></svg></button>
+				<button data-do="arrange" title="Draw it anew, in order"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="11" y="12" width="6" height="5" rx="1"/><path d="M6 8v6h5"/></svg></button>
+			</div>
+			<svg id="paper" height="100%" width="100%">
+				<defs><path id="arrow" d="M 0 0 L 0.9 -0.4 L 0.9 0.4 Z" class="arrow_template"/></defs>
+				<g id="drawing" transform="translate(10, 10) scale(10, 10)"></g>
 			</svg>
-		</main>
-	</div>
-    <input type="text" id="input-to-update">
-    <script>
-        function init_theme_selector()
-        {
-            const theme_selector = document.getElementById("theme-selector");
-            const theme_sheet = document.getElementById("theme_sheet");
-            var cookies = document.cookie
-                        .split(';')
-                        .map(cookie => cookie.split('='))
-                        .reduce((accumulator, [key, value]) =>
-                            ({ ...accumulator, [key.trim()]: decodeURIComponent(value)}), {} );
-                    console.log(cookies.theme);
-            const currentTheme = cookies.theme || "default";
+			<div class="empty" id="empty">
+				<p>Draw the first state: press <kbd>s</kbd>, or</p>
+				<button data-do="first" class="primary">Add a state</button>
+			</div>
+		</section>
+		<div id="divider" role="separator" aria-label="Size of the two views" tabindex="0"></div>
+		<section id="linear-pane" class="pane" aria-label="Linear view">
+			<div class="tools flat" role="toolbar" aria-label="Linear tools">
+				<button data-linear="state" title="State after the selected one (s)">+ State</button>
+				<button data-linear="substate" title="State inside the selected one (Shift+S)">+ Inside</button>
+				<button data-linear="transition" title="Transition (t); drag its arrow to the target">+ Transition</button>
+				<button data-linear="internal" title="Event that is handled without leaving (e)">+ Internal</button>
+				<button data-linear="choice" title="Another branch with a guard (c)">+ Choice</button>
+				<hr>
+				<button data-linear="up" title="Up (Alt+↑)" aria-label="Up">↑</button>
+				<button data-linear="down" title="Down (Alt+↓)" aria-label="Down">↓</button>
+				<button data-linear="out" title="Out of its state (Shift+Tab)" aria-label="Out">⇤</button>
+				<button data-linear="in" title="Into the state before it (Tab)" aria-label="In">⇥</button>
+				<button data-linear="delete" title="Delete" aria-label="Delete">✕</button>
+			</div>
+			<div id="linear" tabindex="0"></div>
+		</section>
+	</main>
 
-            function activateTheme(themeName) {
-                theme_sheet.setAttribute("href", `themes/${themeName}.css`);
-            }
+	<aside id="panel" aria-label="Panel">
+		<nav class="tabs" role="tablist">
+			<button data-tab="edit" role="tab">Edit</button>
+			<button data-tab="check" role="tab">Check <em id="count" hidden></em></button>
+			<button data-tab="run" role="tab">Simulate</button>
+			<button data-tab="code" role="tab">Code</button>
+			<button data-tab="debug" role="tab">Debug</button>
+			<button data-do="panel" class="icon close" aria-label="Close the panel">✕</button>
+		</nav>
+		<div class="body" id="tab-edit"></div>
+		<div class="body" id="tab-check"></div>
+		<div class="body" id="tab-run"></div>
+		<div class="body" id="tab-code"></div>
+		<div class="body" id="tab-debug"></div>
+	</aside>
 
-            theme_selector.addEventListener("change", () => {
-                activateTheme(theme_selector.value);
-                document.cookie = 'theme=' + encodeURIComponent(theme_selector.value);
-            });
-            
-            theme_selector.value = currentTheme;
-            document.cookie = 'theme=' + encodeURIComponent(currentTheme);
-            activateTheme(currentTheme);
-        }
+	<nav class="bottom" aria-label="Views">
+		<button data-pane="drawing"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="11" y="12" width="6" height="5" rx="1"/><path d="M6 8v6h5"/></svg>Drawing</button>
+		<button data-pane="linear"><svg viewBox="0 0 20 20"><path d="M4 5h12M7 10h9M7 15h9"/></svg>Linear</button>
+		<button data-pane="edit"><svg viewBox="0 0 20 20"><path d="m4 16 1-4 8-8 3 3-8 8z"/></svg>Edit</button>
+		<button data-pane="run"><svg viewBox="0 0 20 20"><path d="m6 4 10 6-10 6z"/></svg>Simulate</button>
+		<button data-pane="code"><svg viewBox="0 0 20 20"><path d="m7 6-4 4 4 4m6-8 4 4-4 4"/></svg>Code</button>
+	</nav>
 
-        init_theme_selector();
-        
-        // Toggle auto-save with checkbox
-        const autosaveCheckbox = document.getElementById('cb-auto_save');
-        let autosaveInterval = null;
-        
-        if (autosaveCheckbox.checked) {
-            // Enable auto-save
-            autosaveInterval = setInterval(autoSave, 5000); // 5000 ms (5 seconds) auto-save interval
-        } 
-        else 
-        {
-            // Disable auto-save
-            clearInterval(autosaveInterval);
-            autosaveInterval = null;
-        }
-
-        autosaveCheckbox.addEventListener('change', function() {
-            if (this.checked) {
-            // Enable auto-save
-            autosaveInterval = setInterval(autoSave, 5000); // 5000 ms (5 seconds) auto-save interval
-            } else {
-            // Disable auto-save
-            clearInterval(autosaveInterval);
-            autosaveInterval = null;
-            }
-        });
-
-        // Auto-save function
-        function autoSave() {
-            window.app.model.set_view(window.app.gui.get_view());
-            eel.save_state_machine(window.app.main.innerHTML, window.app.model.get_data_string(), window.app.filepath);
-        } 
-    </script>
+	<dialog id="files"></dialog>
+	<dialog id="help"></dialog>
+	<div id="toast" role="status"></div>
 </body>
 </html>
