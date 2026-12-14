@@ -197,7 +197,7 @@ TEST(lm73, read_temp_twice)
 /* read_id_retry:
  * Check that a failed ID read will be repeated after the configured time.
  */
-TEST(lm73, read_id)
+TEST(lm73, read_id_retry)
 {
 	printf("\n%s\n", __FUNCTION__);
 

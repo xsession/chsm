@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "sdo.h"
 #include "canopen.h"
 #include "sdo_common.h"
