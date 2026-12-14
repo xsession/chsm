@@ -1,0 +1,77 @@
+#ifndef {{data.template_params.include_guard}}
+#define {{data.template_params.include_guard}}
+
+{% for name in data.template_params.include_list -%}
+#include "{{ name }}"
+{% endfor %}
+
+{% if data.template_params.debug_prefix %}
+#include "chsm_cfg.h"
+#ifndef CHSM_CFG_NO_DEBUG
+void {{data.template_params.debug_prefix}}_debug_log_func({{data.template_params.func_params}}, const char *trans_name, const char *state_func);
+extern char {{data.template_params.debug_prefix}}_debug_state_ac[20];
+#endif
+
+{% endif %}
+{# Function declarations #}
+/* The following functions shall be implemented by the user */
+
+{% for func in data.user_funcs | sort if not func.startswith("chsm_")  %}
+{% if func in data.notes %}
+/*
+{{data.notes[func]}}
+*/
+{% endif %}
+void {{func}} ({{data.template_params.func_params}});
+
+{% endfor %}
+
+{# Guard declarations #}
+{% for func in data.user_guards | sort %}
+{% if func in data.notes %}
+/*
+{{data.notes[func]}}
+*/
+{% endif %}
+{{data.template_params.guard_return_type}} {{func}} ({{data.template_params.func_params}});
+
+{% endfor %}
+
+typedef enum {{data.template_params.state_id_type}}
+{
+{% for state_id, state in data.states.items() | sort(attribute='title') if state.type == 'normal' %}
+    {{ state.title.upper() }} = {{ state.num }},
+{% endfor %}
+} {{data.template_params.state_id_type}};
+
+/*
+Signals:
+{% for sig in data.user_signals | sort if sig not in ['entry', 'exit', 'init'] %}
+    {{ sig }} {% if sig in data.notes %}    {{data.notes[sig]}}
+    {% else %}
+
+    {% endif %}
+{% endfor %}
+
+The following functions shall be declared and implemented by the user:
+
+{% for func in data.user_inc_funcs | sort%}
+    {{func}}
+    {% if func in data.notes and data.notes[func]%}
+        {{data.notes[func] | indent(width=8)}}
+    {% endif %}
+
+{% endfor %}
+
+The following guards shall be declared and implemented by the user:
+
+{% for func in data.user_inc_guards | sort%}
+    {{func}}
+    {% if func in data.notes and data.notes[func]%}
+        {{data.notes[func] | indent(width=8)}}
+    {% endif %}
+
+{% endfor %}
+*/
+
+#endif

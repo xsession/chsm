@@ -1,0 +1,492 @@
+{
+    "ltc2471.h": {
+        "drawing": "../doc/ltc2471.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/ltc2471.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "ltc2471_functions.h",
+                        "ltc2471.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "ltc2471_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/ltc2471_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "ltc2471.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "ltc2471_state_id_ten",
+                    "include_guard": "LTC2471_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "dac8565.h": {
+        "drawing": "../doc/dac8565.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/dac8565.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "dac8565_functions.h",
+                        "dac8565.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "dac8565_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/dac8565_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "dac8565.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "dac8565_state_id_ten",
+                    "include_guard": "DAC8565_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "sht30.h": {
+        "drawing": "../doc/sht30.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/sht30.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "sht30_functions.h",
+                        "sht30.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "sht30_top",
+                    "debug_prefix": "sht30"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/sht30_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "sht30.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "sht30_state_id_ten",
+                    "include_guard": "SHT30_FUNCTIONS_H",
+                    "debug_prefix": "sht30"
+                }
+            }
+        ]
+    },
+    "fram.h": {
+        "drawing": "../doc/fram.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/fram.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "fram_functions.h",
+                        "fram.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "fram_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/fram_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "fram.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "fram_state_id_ten",
+                    "include_guard": "FRAM_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "vcnl4040.h": {
+        "drawing": "../doc/vcnl4040.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/vcnl4040.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "vcnl4040_functions.h",
+                        "vcnl4040.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "vcnl4040_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/vcnl4040_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "vcnl4040.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "vcnl4040_state_id_ten",
+                    "include_guard": "VCNL4040_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "lm73.h": {
+        "drawing": "../doc/lm73.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/lm73.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "lm73_functions.h",
+                        "lm73.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "lm73_top",
+                    "debug_prefix": "lm73"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/lm73_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "lm73.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "lm73_state_id_ten",
+                    "include_guard": "LM73_FUNCTIONS_H",
+                    "debug_prefix": "lm73"
+                }
+            }
+        ]
+    },
+    "tmp468.h": {
+        "drawing": "../doc/tmp468.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/tmp468.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "tmp468_functions.h",
+                        "tmp468.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "tmp468_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/tmp468_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "tmp468.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "tmp468_state_id_ten",
+                    "include_guard": "TMP468_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "canopen.h": {
+        "drawing": "../doc/canopen.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/canopen.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "canopen_functions.h",
+                        "canopen.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "co_node_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/canopen_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "canopen.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "canopen_state_id_ten",
+                    "include_guard": "CANOPEN_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "sdo.h": {
+        "drawing": "../doc/sdo.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/sdo.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "sdo_functions.h",
+                        "sdo.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "sdo_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/sdo_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "sdo.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "canopen_sdo_state_id_ten",
+                    "include_guard": "SDO_FUNCTIONS_H"
+                }
+            }
+        ]
+    },
+    "i2c_master.h": {
+        "drawing": "../doc/i2c_master.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/i2c_master.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "i2c_master_functions.h",
+                        "i2c_master.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "i2c_master_top",
+                    "debug_prefix": "i2c_master"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/i2c_master_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "i2c_master.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "i2c_master_state_id_ten",
+                    "include_guard": "I2C_MASTER_FUNCTIONS_H",
+                    "debug_prefix": "i2c_master"
+                }
+            }
+        ]
+    },
+    "spi_master.h": {
+        "drawing": "../doc/spi_master.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/spi_master.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "spi_master_functions.h",
+                        "spi_master.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "spi_master_top"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/spi_master_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "spi_master.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "spi_master_state_id_ten",
+                    "include_guard": "SPI_MASTER_FUNCTIONS_H"
+                }
+            }
+        ]
+    }
+}

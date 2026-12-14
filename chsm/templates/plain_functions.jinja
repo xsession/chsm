@@ -1,0 +1,31 @@
+{% set p = data.template_params %}
+/* {{ p.name }}_functions.c: what the machine does. CHSM writes this file once; from then on it is yours. */
+#include "{{ p.name }}.h"
+{% macro define(type, names, answer) %}
+{% for name in names %}
+
+{% if name in data.notes %}
+/* {{ data.notes[name] }} */
+{% endif %}
+{{ type }} {{ name }}({{ p.name }}_t *self{% for a in data.arguments.get(name, []) %}, {{ a }}{% endfor %})
+{
+{% if data.code.get(name) %}
+{% if 'self' not in data.code[name] %}
+    (void)self;
+{% endif %}
+{{ data.code[name] | indent(4, true) }}
+{% else %}
+    (void)self;
+{% for a in data.arguments.get(name, []) %}
+    (void){{ a.split()[-1] }};
+{% endfor %}
+{% if answer %}
+    return {{ answer }};                                         /* to be written */
+{% else %}
+    /* to be written */
+{% endif %}
+{% endif %}
+}
+{% endfor %}
+{% endmacro %}
+{{ define('void', data.functions, '') }}{{ define('bool', data.guards, 'false') }}{{ define(p.name ~ '_state_t', data.choosers, '(' ~ p.name ~ '_state_t)0') }}

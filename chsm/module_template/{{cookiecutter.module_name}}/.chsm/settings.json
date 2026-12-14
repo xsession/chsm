@@ -1,0 +1,48 @@
+{
+    "{{cookiecutter.module_name}}.h": {
+        "drawing": "../doc/{{cookiecutter.module_name}}.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "output": "../src/{{cookiecutter.module_name}}.c",
+                "template": "chsm_c_template.jinja",
+                "template_params": {
+                    "init_signal": "C_SIG_INIT",
+                    "signal_prefix": "",
+                    "switch_variable": "e_pst->sig",
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "func_args": "self, e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "{{cookiecutter.module_name}}_functions.h",
+                        "{{cookiecutter.module_name}}.h"
+                    ],
+                    "func_return_type": "chsm_result_ten",
+                    "transition_func": "chsm_transition",
+                    "ignore_func": "chsm_ignored",
+                    "top_func": "{{cookiecutter.module_name}}_top",
+                    "debug_prefix": "{{cookiecutter.module_name}}"
+                }
+            },
+            {
+                "title": "C header",
+                "output": "../inc/{{cookiecutter.module_name}}_functions.h",
+                "template": "chsm_h_template.jinja",
+                "template_params": {
+                    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+                    "include_list": [
+                        "chsm.h",
+                        "cevent.h",
+                        "{{cookiecutter.module_name}}.h",
+                        "stdbool.h"
+                    ],
+                    "guard_return_type": "bool",
+                    "state_id_type": "{{cookiecutter.module_name}}_state_id_ten",
+                    "include_guard": "{{cookiecutter.module_name|upper}}_FUNCTIONS_H",
+                    "debug_prefix": "{{cookiecutter.module_name}}"
+                }
+            }
+        ]
+    }
+}

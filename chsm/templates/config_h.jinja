@@ -1,0 +1,12 @@
+{% set p = data.template_params %}
+{% if data.machine.constants %}
+/* {{ p.name }}_config.h: the constants of the machine. CHSM writes this file once; from then on it is yours. */
+#ifndef {{ p.NAME }}_CONFIG_H
+#define {{ p.NAME }}_CONFIG_H
+
+{% for name in data.machine.constants %}
+#define {{ name }} 0 /* to be set */
+{% endfor %}
+
+#endif
+{% endif %}

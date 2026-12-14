@@ -1,0 +1,57 @@
+{# What JavaScript, TypeScript, Java and C# write alike. ``o``: this_, state (name of the field), opens (before "{") #}
+{% macro run(b, i, field) %}
+{% for c in b.calls %}
+{{ i }}this.{{ c.name }}({{ c.args | join(', ') }});
+{% endfor %}
+{% if b.target %}
+{{ i }}this.{{ field }} = State.{{ b.target | word }};
+{{ i }}return;
+{% elif b.chooser %}
+{{ i }}this.{{ field }} = this.{{ b.chooser.name }}({{ b.chooser.args | join(', ') }});
+{{ i }}return;
+{% endif %}
+{% endmacro %}
+{% macro tries(branches, i, field) %}
+{% for b in branches %}
+{% if b.guard %}
+{{ i }}if (this.{{ b.guard.name }}({{ b.guard.args | join(', ') }})) {
+{{ run(b, i ~ '    ', field) }}{{ i }}}
+{% else %}
+{{ run(b, i, field) }}
+{%- endif %}
+{% endfor %}
+{% endmacro %}
+{% macro start(m, field) %}{{ run(m.start, '        ', field) | replace('        return;\n', '') }}{% endmacro %}
+{% macro dispatch(m, field, label_state, label_signal) %}
+        switch (this.{{ field }}) {
+{% for s in m.states %}
+            case {{ label_state }}{{ s.word }}:
+{% if s.signals %}
+                switch (signal) {
+{% for g in s.signals %}
+                    case {{ label_signal }}{{ g.word }}:
+{{ tries(g.branches, '                        ', field) }}{{ "                        break;\n" if not g.ends }}
+{%- endfor %}
+                    default:
+                        break;
+                }
+{% endif %}
+{{ tries(s.after, '                ', field) }}                break;
+{% endfor %}
+            default:
+                break;
+        }
+{% endmacro %}
+{% macro comment(f, i) %}
+{% if f.note %}
+{{ i }}// {{ f.note }}
+{% endif %}
+{% endmacro %}
+{% macro body(f, i, answer) %}
+{% for line in f.code.splitlines() %}
+{{ i }}// {{ line }}
+{% endfor %}
+{% if answer %}
+{{ i }}return {{ answer }};
+{% endif %}
+{% endmacro %}
