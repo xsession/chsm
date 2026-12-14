@@ -99,6 +99,7 @@ class Simulator:
         """Runs a branch; whether it ends the handler."""
         self._act(guard["funcs"])
         if not guard["target"]:
+            self.last = guard.get("transition", "") or self.last          # one that leads back to its own state
             return False
         title = guard["target_title"]
         if guard.get("target_type") == "call":

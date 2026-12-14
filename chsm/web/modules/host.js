@@ -14,7 +14,7 @@ export async function call(name, data = {}) {
 }
 
 let events = null;
-/** Calls back with {event, data} for what the debug channel reports. */
+/** Calls back with lists of messages from the running system (chsm/live.py). */
 export function listen(callback) {
 	events?.close();
 	events = new EventSource('api/events');

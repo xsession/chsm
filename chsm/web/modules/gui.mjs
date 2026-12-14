@@ -266,6 +266,13 @@ export class Gui {
 
 		this.paths[id] = {
 			obj: 	g,
+			line:	p,
+			tell: function(text)                         // what the mouse shows over it
+			{
+				if ((p2.firstChild?.textContent || '') === text) return;
+				p2.replaceChildren();
+				if (text) p2.appendChild(this.make_svg_elem('title', {})).textContent = text;
+			},
 			mod_svg: this.modify_svg_elem,
 			make_svg_elem: this.make_svg_elem,
 			build_txt: this.build_text,

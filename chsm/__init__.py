@@ -9,7 +9,7 @@
     layout       places states and routes transitions
     edit         the edits of the linear view
     qmodel       the QModel-1 text of QM and ai-statechart; convert: to a drawing and back
-    debug        the channel to a running machine
+    live         what a running machine reports: serial, socket, memory
     service      everything above as the API of the editor (web/); server: that editor on its own
 """
 __version__ = "1.0.0"

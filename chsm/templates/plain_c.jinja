@@ -15,7 +15,7 @@
 {{ indent }}return;
 {% endif %}
 {% endmacro %}
-void {{ p.name }}_init({{ p.name }}_t *self)
+void {{ p.api }}_init({{ p.name }}_t *self)
 {
 {% for line in data.variables.splitlines() if '=' in line.split('//')[0] %}
     self->{{ line.split('=')[0].split()[-1].lstrip('*') }} = {{ line.split('//')[0].split('=', 1)[1].strip().rstrip(';') }};
@@ -24,9 +24,27 @@ void {{ p.name }}_init({{ p.name }}_t *self)
     {{ f | call('self') }};
 {% endfor %}
     self->state = {{ p.NAME }}_STATE_{{ data.states.__top__.sys_signals.init.target_title.upper() }};
+#ifdef {{ p.NAME }}_TRACE
+    {{ p.api }}_trace("-", "-", {{ p.api }}_state_name(self->state));
+#endif
 }
 
-void {{ p.name }}_dispatch({{ p.name }}_t *self, {{ p.name }}_signal_t signal)
+#ifdef {{ p.NAME }}_TRACE
+static const char *{{ p.api }}_signal_name({{ p.name }}_signal_t signal)
+{
+    switch (signal)
+    {
+{% for signal in data.user_signals %}
+    case {{ p.NAME }}_{{ signal.upper() }}:
+        return "{{ signal }}";
+{% endfor %}
+    default:
+        return "-";
+    }
+}
+#endif
+
+static void {{ p.api }}_handle({{ p.name }}_t *self, {{ p.name }}_signal_t signal)
 {
     switch (self->state)
     {
@@ -63,7 +81,19 @@ void {{ p.name }}_dispatch({{ p.name }}_t *self, {{ p.name }}_signal_t signal)
     }
 }
 
-const char *{{ p.name }}_state_name({{ p.name }}_state_t state)
+void {{ p.api }}_dispatch({{ p.name }}_t *self, {{ p.name }}_signal_t signal)
+{
+#ifdef {{ p.NAME }}_TRACE
+    {{ p.name }}_state_t from = self->state;
+
+    {{ p.api }}_handle(self, signal);
+    {{ p.api }}_trace({{ p.api }}_state_name(from), {{ p.api }}_signal_name(signal), {{ p.api }}_state_name(self->state));
+#else
+    {{ p.api }}_handle(self, signal);
+#endif
+}
+
+const char *{{ p.api }}_state_name({{ p.name }}_state_t state)
 {
     switch (state)
     {

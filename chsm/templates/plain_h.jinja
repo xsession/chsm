@@ -38,9 +38,13 @@ typedef struct {{ p.name }}
 {% endfor %}
 } {{ p.name }}_t;
 
-void {{ p.name }}_init({{ p.name }}_t *self);                              /* takes the initial transition */
-void {{ p.name }}_dispatch({{ p.name }}_t *self, {{ p.name }}_signal_t signal);    /* handles one event to its end */
-const char *{{ p.name }}_state_name({{ p.name }}_state_t state);
+void {{ p.api }}_init({{ p.name }}_t *self);                              /* takes the initial transition */
+void {{ p.api }}_dispatch({{ p.name }}_t *self, {{ p.name }}_signal_t signal);    /* handles one event to its end */
+const char *{{ p.api }}_state_name({{ p.name }}_state_t state);
+
+#ifdef {{ p.NAME }}_TRACE                                        /* compile with -D{{ p.NAME }}_TRACE to see the machine live in CHSM */
+void {{ p.api }}_trace(const char *from, const char *signal, const char *to);    /* after every event */
+#endif
 
 /* Written by you: {{ p.name }}_functions.c */
 {% macro declare(type, names) %}

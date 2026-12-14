@@ -47,8 +47,8 @@ Package
      - the edits of the linear view; places states and routes transitions
    * - ``qmodel``, ``convert``
      - QModel-1 (``.qmodel``) to a drawing and back
-   * - ``debug``
-     - the channel to a running machine
+   * - ``live``
+     - what a running machine reports: serial port, socket, memory
 
 CRF Runtime Library
 -------------------

@@ -54,4 +54,4 @@ Panel
 * **Check**: what is wrong, with a way to it.
 * **Simulate**: send events, answer guards, see states, variables and calls. Functions with C run it.
 * **Code**: the files in ten languages; write them, or run the jobs of the project.
-* **Debug**: states of a running program (:ref:`debug_channel`).
+* **Live**: follows a real or emulated system, with a heat map (:ref:`debug_channel`).

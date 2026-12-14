@@ -1,114 +1,73 @@
 .. _debug_channel:
 
 ==============================
-Debug Channel
+Live: a running system
 ==============================
 
-The debug channel provides real-time visibility into state-machine
-execution via a TCP connection between the running firmware (simulated
-or real) and the GUI editor.
+The tab **Live** follows a machine that runs somewhere else, on a board or in an emulator. Both views show
 
-Architecture
+* the state it is in, with those around it;
+* each transition that it takes, as a dot that moves along it;
+* the **heat**: how much of the time it spends in each state and how often it takes each transition, either *recent*
+  (the last seconds or minutes) or on *average* since it was connected.
+
+The tab lists time, visits and mean stay of every state. A simulation shows the same movement and heat.
+
+What the program reports
+========================
+
+One line of text for each event, through whatever carries text; other output between the lines does no harm:
+
+.. code-block:: text
+
+   @lamp off SWITCH on
+   @lamp - - off
+
+These are the machine, the state before, the signal and the state after. ``-`` stands for what is not known, or for the
+beginning. A fifth word is the time in seconds, for a system that knows it better than the receiving PC.
+
+The plain C of CHSM does this when it is compiled with ``-DLAMP_TRACE`` (the name of the machine). ``lamp_trace()`` in
+``lamp_functions.c`` is yours: it prints the line, and can send it any other way. Without the define nothing is added.
+
+In C++ and the other languages, report around ``dispatch``:
+
+.. code-block:: cpp
+
+   auto from = lamp.state();
+   lamp.dispatch(signal);
+   printf("@lamp %s - %s\n", Lamp::name(from), Lamp::name(lamp.state()));
+
+The log of the CRF templates with ``debug_prefix`` is understood too, and JSON lines like
+``{"type": "state", "active": ["off"]}`` and ``{"type": "variables", "vars": {"count": 3}}``.
+
+Where it comes from
+===================
+
+.. list-table::
+   :widths: 30 70
+   :header-rows: 1
+
+   * - Source
+     - For
+   * - Serial port
+     - a board; needs ``pip install pyserial``
+   * - Serial port over the network, emulated UART
+     - Renode's socket terminal, ``ser2net``, the RTT server of OpenOCD
+   * - A program connects to this port
+     - programs on a PC; they connect to port 9999
+   * - State variable, read by OpenOCD
+     - a board whose program reports nothing
+
+The last one reads the variable while the processor runs (``read_memory`` on OpenOCD's Tcl port), so the chip has to allow
+that, as Cortex-M does. Give it the ELF file and the name of the variable. It sees only what lasts longer than its
+period, and no signals: of two transitions between the same states it cannot tell which one was taken, and counts
+neither. With CRF the state is a pointer to a function: take 4 bytes and the offset of ``state_handler_pft``.
+
+A host program can add sources: ``Service.sources`` in ``chsm/service.py``, classes derived from ``live.Source``.
+
+How it counts
 =============
 
-.. mermaid::
-
-   sequenceDiagram
-     participant FW as Firmware / Sim
-     participant TCP as TCP Socket
-     participant BE as chsm/debug.py
-     participant FE as Browser Debug Panel
-
-     FW->>TCP: JSON message
-     TCP->>BE: DebugServer receives
-     BE->>FE: server-sent event
-     FE->>FE: Update panel
-
-The ``DebugServer`` class in ``chsm/debug.py`` listens on a
-configurable TCP port (default **9999**).  Each line received is a
-JSON-encoded debug message.
-
-Message Protocol
-=================
-
-All messages are single-line JSON objects terminated by ``\n``.
-
-State Change
--------------
-
-.. code-block:: json
-
-   {
-     "type": "state_change",
-     "module": "lm73",
-     "from": "idle",
-     "to": "reading",
-     "signal": "SIG_START_READ"
-   }
-
-Event Dispatch
----------------
-
-.. code-block:: json
-
-   {
-     "type": "event",
-     "module": "lm73",
-     "signal": "SIG_RX_DONE",
-     "pool_id": 1,
-     "ref_cnt": 0
-   }
-
-Log
-----
-
-.. code-block:: json
-
-   {
-     "type": "log",
-     "level": "info",
-     "message": "Pool 1: 3/8 blocks used"
-   }
-
-GUI Debug Panel
-================
-
-The debug panel appears in the editor sidebar under the **Debug** tab.
-
-Features:
-
-* **Live state indicator** — Highlights the current state on the canvas.
-* **Event log** — Scrollable list of dispatched events with timestamps.
-* **Filter** — Filter by module name or signal.
-* **Clear** — Reset the log.
-
-Connecting a Target
-====================
-
-Embedded firmware sends debug messages over UART → TCP bridge (e.g. via
-a host-side serial-to-socket script):
-
-.. code-block:: bash
-
-   # Example: pipe /dev/ttyUSB0 to TCP 9999
-   socat TCP-LISTEN:9999,reuseaddr FILE:/dev/ttyUSB0,b115200
-
-For desktop simulation, connect directly to ``localhost:9999``:
-
-.. code-block:: python
-
-   import socket, json
-
-   sock = socket.socket()
-   sock.connect(("localhost", 9999))
-   msg = {"type": "state_change", "module": "lm73",
-          "from": "idle", "to": "reading",
-          "signal": "SIG_START_READ"}
-   sock.sendall((json.dumps(msg) + "\n").encode())
-   sock.close()
-
-Disabling Debug in Firmware
-=============================
-
-Compile with ``CHSM_CFG_NO_DEBUG`` to strip all debug instrumentation
-from the generated C code.  See :ref:`api_chsm_cfg`.
+Time in a state runs from one movement to the next, by the clock of the source. A movement whose event was handled
+without leaving the state is no transition. Where an event with a guard leads back into its own state, an event that
+the guard refused looks the same as one that it let pass.

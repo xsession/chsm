@@ -28,4 +28,14 @@
 }
 {% endfor %}
 {% endmacro %}
+
+#ifdef {{ p.NAME }}_TRACE
+#include <stdio.h>
+
+/* One line for each event, wherever this program writes its text: a serial port, a socket. CHSM reads it there. */
+void {{ p.api }}_trace(const char *from, const char *signal, const char *to)
+{
+    printf("@{{ p.name }} %s %s %s\n", from, signal, to);
+}
+#endif
 {{ define('void', data.functions, '') }}{{ define('bool', data.guards, 'false') }}{{ define(p.name ~ '_state_t', data.choosers, '(' ~ p.name ~ '_state_t)0') }}

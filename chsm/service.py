@@ -6,17 +6,18 @@ from __future__ import annotations
 import itertools
 import queue
 import threading
+import time
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 import jinja2
 
 from . import __version__, cexpr, convert, drawing, edit, newmodule, qmodel
 from .check import check
-from .debug import PORT, DebugServer
 from .hsm import ParserException, StateMachineException
-from .project import TARGETS, Project, ProjectError, generate, identifier, save
+from .live import SOURCES, Serial, Source, moves
+from .project import TARGETS, Project, ProjectError, generate, identifier, machine, save
 from .simulate import SimulationError, Simulator
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -24,7 +25,8 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 ERRORS = (drawing.DrawingError, ProjectError, SimulationError, StateMachineException, ParserException, qmodel.ModelError, cexpr.CError,
           jinja2.TemplateError, OSError, ValueError)
-SUFFIXES = (".html", ".qmodel", ".h")
+LINGER = 5.0                                             # seconds that a system stays connected without a page
+QUEUE = 100_000                                          # messages that wait for a slow page
 
 
 class ServiceError(Exception):
@@ -39,7 +41,9 @@ class Service:
         self._number = itertools.count(1)
         self._lock = threading.Lock()
         self._listeners: list[queue.Queue] = []
-        self.debug = DebugServer(self._emit)
+        self.sources: dict[str, type[Source]] = dict(SOURCES)   # a host program adds its own
+        self.live: Source | None = None
+        self._status: dict[str, Any] = {}
 
     # files ----------------------------------------------------------------------------------------------
     @staticmethod
@@ -75,7 +79,7 @@ class Service:
 
     def do_start(self) -> dict:
         return {"version": __version__, "targets": {k: t.title for k, t in TARGETS.items()}, "roots": [str(r) for r in self.roots],
-                "opened": str(self.opened) if self.opened else "", "model": drawing.empty(), "debug_port": PORT, "module": newmodule.fields()}
+                "opened": str(self.opened) if self.opened else "", "model": drawing.empty(), "module": newmodule.fields()}
 
     def do_list(self, path: str = "") -> dict:
         here = self._path(path)
@@ -153,37 +157,85 @@ class Service:
             simulator.send(signal)
         return {"id": id, **simulator.view()}
 
-    # debug channel -------------------------------------------------------------------------------------------
-    def _emit(self, event: str, data: dict) -> None:
-        for listener in list(self._listeners):
-            listener.put({"event": event, "data": data})
+    # a running system --------------------------------------------------------------------------------------------
+    def events(self) -> Iterator[list[dict]]:
+        """What the running system reports, in lists, while anybody listens; an empty list when there is nothing new.
+        Every list begins with the state of the connection and the time of the system."""
+        heard: queue.Queue = queue.Queue(QUEUE)
+        self._listeners.append(heard)
+        try:
+            yield [self._condition()]
+            while True:
+                batch = []
+                try:
+                    batch.append(heard.get(timeout=0.5))
+                    time.sleep(0.04)                      # what comes in quick succession goes together
+                    while len(batch) < 5000:
+                        batch.append(heard.get_nowait())
+                except queue.Empty:
+                    pass
+                yield [self._condition(), *batch] if batch or self.live else []
+        finally:
+            self._listeners.remove(heard)
+            live = self.live
 
-    def listen(self) -> queue.Queue:
-        """A queue that gets what the debug channel reports; give it back to ``leave``."""
-        listener: queue.Queue = queue.Queue()
-        self._listeners.append(listener)
-        return listener
+            def nobody() -> None:                         # the page was closed: give the port back
+                if live is self.live and not self._listeners:
+                    self.do_live_stop()
+            if live:
+                later = threading.Timer(LINGER, nobody)
+                later.daemon = True
+                later.start()
 
-    def leave(self, listener: queue.Queue) -> None:
-        if listener in self._listeners:
-            self._listeners.remove(listener)
+    def _condition(self) -> dict:
+        source = self.live
+        return {"type": "status", "source": self._status.get("source", ""), **self._status, **({"now": source.clock()} if source else {})}
 
-    def do_debug_start(self, port: int = PORT) -> dict:
-        return {"port": self.debug.start(int(port))}
+    def _report(self, message: dict) -> None:
+        for heard in list(self._listeners):
+            try:
+                heard.put_nowait(message)
+            except queue.Full:                            # a page that does not keep up
+                self._status["lost"] = self._status.get("lost", 0) + 1
 
-    def do_debug_stop(self) -> dict:
-        self.debug.stop()
+    def do_live_start(self, source: str, options: dict | None = None) -> dict:
+        self.do_live_stop()
+        kind = self.sources.get(source)
+        if kind is None:
+            raise ServiceError(f"unknown source {source}")
+        self._status = status = {"source": source, "connected": False}
+        live = kind(self._report, status.update, options or {})
+        try:
+            live.start()
+        except ERRORS:
+            live.stop()
+            self._status = {}
+            raise
+        self.live = live
+        return {**self._condition(), "options": live.options}
+
+    def do_live_stop(self) -> dict:
+        live, self.live, self._status = self.live, None, {}
+        if live:
+            live.stop()
         return {}
 
-    def do_debug_send(self, message: dict) -> dict:
-        return {"sent": self.debug.send(message)}
+    def do_live_send(self, text: str) -> dict:
+        return {"sent": bool(self.live and self.live.send(text))}
+
+    def do_live_map(self, model: dict) -> dict:
+        return moves(machine(model))
+
+    def do_live_sources(self) -> dict:
+        return {"sources": {k: {"title": s.title, "fields": [{"name": n, "title": t, "value": v, "hint": h} for n, t, v, h in s.fields]} for k, s in self.sources.items()},
+                "ports": Serial.found()}
 
     def do_new_module(self, folder: str, name: str, **values: str) -> dict:
         made = newmodule.create(self._path(folder), name, **values)
         return {"path": str(made), "open": str(made / "doc" / f"{made.name}.html")}
 
     def close(self) -> None:
-        self.debug.stop()
+        self.do_live_stop()
 
 
 def _is_drawing(path: Path) -> bool:

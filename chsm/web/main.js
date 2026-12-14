@@ -4,6 +4,7 @@ import { call } from './modules/host.js';
 import { entries } from './modules/linear_layout.js';
 import { LinearView } from './modules/linear_view.js';
 import { Model } from './modules/model.js';
+import { Overlay } from './modules/overlay.js';
 import { Panels, h } from './modules/panels.js';
 
 const $ = (id) => document.getElementById(id), every = (query) => document.querySelectorAll(query);
@@ -23,6 +24,7 @@ class Editor {
 		this.blank = start.model;
 		this.drawing = new DrawingView(this);
 		this.linear = new LinearView(this, $('linear'));
+		this.overlay = new Overlay(this);
 		this.panels = new Panels(this, start);
 		this.saved = this.text();
 		this.focus = 'drawing';
@@ -110,7 +112,7 @@ class Editor {
 	load({ model, name, path, jobs = [], warnings = [], new: fresh }, message = '') {
 		this.model = new Model(model);
 		Object.assign(this, { name, path, jobs, fresh, selection: { type: null }, running: { active: [], transition: '' }, marks: new Map() });
-		this.panels.run = null;
+		this.panels.halt();
 		this.panels.folder = undefined;
 		this.drawing.gui.set_view(this.model.get_view());
 		this.drawing.redraw();
@@ -146,8 +148,7 @@ class Editor {
 
 	changed() {
 		this.model.save_state(this.drawing.gui.get_view());
-		if (this.panels.run) this.panels.run = null;       // the machine that ran is another one
-		this.running = { active: [], transition: '' };
+		this.panels.halt();                                // the machine that ran is another one
 		this.refresh();
 	}
 

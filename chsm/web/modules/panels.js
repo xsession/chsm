@@ -1,5 +1,7 @@
-// The tabs of the panel: Edit, Check, Simulate, Code, Debug.
+// The tabs of the panel: Edit, Check, Simulate, Code, Live.
 import { HostError, call, listen, silence } from './host.js';
+import { percent, times } from './overlay.js';
+import { Trail, reading, seconds } from './trail.js';
 
 const $ = (id) => document.getElementById(id);
 /** h('div.line', {onclick}, ...children): an element; texts are never read as HTML. */
@@ -22,7 +24,7 @@ export class Panels {
 		this.start = start;
 		this.target = localStorage.getItem('chsm.target') || 'c';
 		this.run = null;
-		this.debug = { status: {}, vars: {}, log: [], port: start.debug_port };
+		this.live = { status: null, source: '', machine: '', machines: new Set(), vars: {}, log: [], strange: new Set() };
 		this.answers = {};
 		this.open = new Set();
 	}
@@ -31,7 +33,7 @@ export class Panels {
 		this.tab = tab;
 		for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
 		for (const b of document.querySelectorAll('.body')) b.classList.toggle('shown', b.id === `tab-${tab}`);
-		return this[{ debug: 'debugging', run: 'run_tab' }[tab] || tab]();
+		return this[{ live: 'live_tab', run: 'run_tab' }[tab] || tab]();
 	}
 
 	// edit ---------------------------------------------------------------------------------------------
@@ -121,7 +123,9 @@ export class Panels {
 
 	// simulate -------------------------------------------------------------------------------------------
 	async begin() {
+		if (this.live.status) { silence(); this.live.status = null; await call('live_stop'); }
 		this.run = await call('simulate', { model: this.editor.model.data, answers: this.answers });
+		await this.track();
 		this.ran();
 	}
 
@@ -133,12 +137,19 @@ export class Panels {
 
 	stop() {
 		this.run = null;
-		this.ran();
+		this.untrack();
+		this.show('run');
 	}
 
 	ran() {
-		this.editor.running = { active: this.run?.active || [], transition: this.run?.transition || '' };
-		this.editor.mark();
+		const { run, editor } = this, { trail } = editor.overlay, now = performance.now() / 1000;
+		const from = trail.leaf;
+		trail.tick(now);
+		trail.move(now, run.state, { from: from || '-', signal: from ? run.log.findLast((e) => e.kind === 'signal')?.name : '-' });
+		clearInterval(this.beat);
+		this.beat = setInterval(() => (this.run ? trail.tick(performance.now() / 1000) : clearInterval(this.beat)), 400);
+		if (run.transition) editor.overlay.fly(run.transition);
+		this.running(run.state, run.transition);
 		this.show('run');
 	}
 
@@ -197,29 +208,114 @@ export class Panels {
 		if (old) box.querySelector('.code')?.scrollTo(0, old);
 	}
 
-	// debug ----------------------------------------------------------------------------------------------
-	debugging() {
-		const { debug, editor } = this, { status } = debug;
-		const port = h('input', { type: 'number', value: debug.port, 'aria-label': 'Port', onchange: () => { debug.port = +port.value; } });
-		const begin = async () => { listen((m) => this.heard(m)); debug.status = { listening: true, port: (await call('debug_start', { port: +port.value })).port }; this.debugging(); };
-		const end = async () => { await call('debug_stop'); silence(); Object.assign(debug, { status: {}, vars: {}, log: [] }); editor.running = { active: [], transition: '' }; editor.mark(); this.debugging(); };
-		$('tab-debug').replaceChildren(...[h('p', {}, 'A running program connects to this port and reports its states, one JSON object per line.'),
-			h('div.line', {}, port, h('button.primary', { onclick: () => editor.guard(status.listening ? end : begin) }, status.listening ? 'Stop' : 'Listen')),
-			status.listening && h('p', {}, status.connected ? 'A machine is connected.' : `Waits on port ${status.port}.`),
-			Object.keys(debug.vars).length && h('table', {}, Object.entries(debug.vars).map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, JSON.stringify(v))))),
-			debug.log.length && h('ol.log', {}, debug.log.map((t) => h('li', {}, t)))].filter(Boolean));
+	// live -----------------------------------------------------------------------------------------------
+	/** A new trail for the machine as it is drawn now; the views show it. */
+	async track() {
+		const { editor } = this, map = await call('live_map', { model: editor.model.data });
+		this.titles = new Map(Object.entries(editor.model.data.states).filter(([, s]) => s.type === 'normal').map(([id, s]) => [s.title, id]));
+		editor.overlay.follow(new Trail(map));
+		return editor.overlay.trail;
 	}
 
-	heard({ event, data }) {
-		const { debug, editor } = this;
-		if (event === 'DEBUG_STATUS') debug.status = data;
-		else if (data.type === 'state') {
-			const ids = Object.entries(editor.model.data.states).filter(([, s]) => (data.active || []).includes(s.title)).map(([id]) => id);
-			editor.running = { active: ids, transition: '' };
-			editor.mark();
-		} else if (data.type === 'variables') debug.vars = data.vars || {};
-		else if (data.type === 'event') debug.log = [...debug.log, `${data.name} ${data.data ?? ''}`].slice(-200);
-		else if (data.type === 'reset') { editor.running = { active: [], transition: '' }; editor.mark(); }
-		if (this.tab === 'debug') this.debugging();
+	/** The drawing has changed: a simulation ends; a running system goes on and is read with the new drawing. */
+	halt() {
+		if (this.live.status) { this.editor.guard(() => this.track()); return; }
+		if (!this.run && !this.editor.overlay.trail) return;
+		this.run = null;
+		this.untrack();
+	}
+
+	untrack() {
+		this.editor.overlay.follow(null);
+		this.running('', '');
+	}
+
+	/** Marks a state, with those around it, and the transition that led there. */
+	running(leaf, transition) {
+		const { editor } = this, { states } = editor.model.data, active = [];
+		for (let at = this.titles?.get(leaf); at && at !== '__top__'; at = states[at]?.parent) active.push(at);
+		editor.running = { active, transition };
+		editor.mark();
+	}
+
+	async live_tab() {
+		const { live, editor } = this, { status } = live, box = $('tab-live');
+		live.offer ??= await call('live_sources');
+		const { sources, ports } = live.offer;
+		const wanted = live.source || localStorage.getItem('chsm.source'), name = wanted in sources ? wanted : Object.keys(sources)[0];
+		const kept = JSON.parse(localStorage.getItem(`chsm.source.${name}`) || '{}'), inputs = {};
+		const choice = h('select', { disabled: !!status, onchange: () => { live.source = choice.value; localStorage.setItem('chsm.source', live.source); editor.guard(() => this.live_tab()); } },
+			Object.entries(sources).map(([k, s]) => h('option', { value: k }, s.title)));
+		choice.value = name;
+		const ask = sources[name].fields.map((f) => {
+			const list = f.name === 'device' ? ports : f.choices;
+			inputs[f.name] = h('input', { value: kept[f.name] ?? (f.value || list?.[0] || f.value), placeholder: f.hint, disabled: !!status, spellcheck: 'false', list: list ? `offer-${f.name}` : null });
+			return h('label', {}, f.title, inputs[f.name], list && h('datalist', { id: `offer-${f.name}` }, list.map((v) => h('option', { value: v }))), f.hint && h('p', {}, f.hint));
+		});
+		const begin = async () => {
+			const options = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]));
+			localStorage.setItem(`chsm.source.${name}`, JSON.stringify(options));
+			this.run = null;
+			await this.track();
+			live.status = await call('live_start', { source: name, options });
+			Object.assign(live, { machine: '', machines: new Set(), vars: {}, log: [], strange: new Set() });
+			listen((batch) => this.heard(batch));
+			await this.live_tab();
+		};
+		const end = async () => { silence(); live.status = null; await call('live_stop'); this.untrack(); await this.live_tab(); };
+		live.now = h('div.now');
+		box.replaceChildren(h('p', {}, 'Shows where a running system is: a real one, or an emulated one. Its program writes a line like ', h('code', {}, '@lamp off SWITCH on'), ' for each event; C code does so with ', h('code', {}, `-D${editor.name.replace(/\W/g, '_').toUpperCase()}_TRACE`), '.'),
+			h('label', {}, 'From', choice), ...ask, h('div.line', {}, h('button.primary', { onclick: () => editor.guard(status ? end : begin) }, status ? 'Disconnect' : 'Connect')), live.now);
+		this.live_now();
+	}
+
+	/** The part of the tab that changes all the time. */
+	live_now() {
+		const { live, editor } = this, { status } = live, { trail } = editor.overlay;
+		if (!live.now || this.tab !== 'live') return;
+		if (!status) { live.now.replaceChildren(); return; }
+		const heat = trail.heat(), states = [...heat.states].sort((a, b) => b[1].share - a[1].share);
+		const table = [...heat.transitions].sort((a, b) => b[1] - a[1]), name = (id, end) => { const { data } = editor.model; return data.states[data.connectors[data.transitions[id][end]].parent]?.title; };
+		live.now.replaceChildren(...[h(`p.state-of${status.error ? '.error' : status.connected ? '.ok' : ''}`, {}, status.error || (status.connected ? 'Connected' : 'Waits for the system to connect')),
+			status.lost > 0 && h('p', {}, `${status.lost} messages came too fast and are missing.`),
+			live.machines.size > 1 && h('label', {}, 'Machine', (() => { const s = h('select', { onchange: () => { live.machine = s.value; trail.clear(); } }, [...live.machines].map((m) => h('option', { value: m, selected: m === live.machine }, m))); return s; })()),
+			live.strange.size && h('p', {}, `Not in this drawing: ${[...live.strange].slice(0, 5).join(', ')}`),
+			trail.leaf && h('div.path', {}, editor.running.active.map((id) => h('span', {}, editor.model.data.states[id]?.title)).reverse()),
+			trail.leaf && h('p', {}, `${seconds(trail.now - trail.since)} here, ${trail.moves} movements in ${seconds(heat.span)}`),
+			states.length && h('h3', {}, 'States, average since the start'), states.length && h('table', {}, h('tr', {}, ['', 'time', 'visits', 'mean stay'].map((t) => h('th', {}, t))),
+				states.map(([n, s]) => h('tr', {}, h('td', {}, n), h('td', {}, percent(s.share)), h('td', {}, s.visits), h('td', {}, seconds(s.time / Math.max(1, s.visits)))))),
+			table.length && h('h3', {}, 'Transitions'), table.length && h('table', {}, table.slice(0, 40).map(([id, n]) => h('tr', {}, h('td', {}, `${name(id, 'start')} → ${name(id, 'end')}  ${editor.model.data.transitions[id].label.split(/[[/]/)[0].trim()}`), h('td', {}, times(n))))),
+			Object.keys(live.vars).length && h('h3', {}, 'Variables'), Object.keys(live.vars).length && h('table', {}, Object.entries(live.vars).map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, JSON.stringify(v))))),
+			live.log.length && h('h3', {}, 'Last events'), live.log.length && h('ol.log', {}, live.log.slice(-60).reverse().map((t) => h('li', {}, t)))].filter(Boolean));
+	}
+
+	heard(batch) {
+		const { live, editor } = this, { trail } = editor.overlay;
+		if (!live.status || !trail) return;
+		const known = (name) => this.titles.has(name), own = editor.name.replace(/\W/g, '_').toLowerCase();
+		let last = '';
+		const went = new Set(), before = trail.leaf;
+		for (const m of batch) {
+			if (m.type === 'status') { live.status = m; continue; }
+			if (m.machine) {
+				live.machines.add(m.machine);
+				if (!live.machine || (live.machine.toLowerCase() !== own && m.machine.toLowerCase() === own)) { if (live.machine && live.machine !== m.machine) trail.clear(); live.machine = m.machine; }
+				if (m.machine !== live.machine) continue;
+			}
+			if (m.type === 'variables') live.vars = m.vars || {};
+			else if (m.type === 'reset') trail.clear();
+			else if (m.type === 'event') live.log.push(`${m.name} ${m.data ?? ''}`);
+			const found = reading(m, trail.map, known);
+			if (!found) { if (m.type === 'move' && live.strange.size < 20) live.strange.add(m.to); continue; }
+			const ids = trail.move(m.t ?? trail.now, found.to, found);
+			if (found.signal && found.signal !== '-') live.log.push(`${seconds(m.t ?? trail.now)}  ${found.signal}  ${found.from === found.to || !found.from ? found.to : `${found.from} → ${found.to}`}`);
+			if (ids.length) { [last] = ids; if (went.size < 8) went.add(last); }
+		}
+		if (live.status.now !== undefined) trail.tick(live.status.now);       // after the events: it is later than they are
+		live.log = live.log.slice(-200);
+		for (const id of went) editor.overlay.fly(id);
+		if (trail.leaf !== before || last) this.running(trail.leaf, last);
+		clearTimeout(live.later);
+		if (performance.now() - (live.shown || 0) > 400) { live.shown = performance.now(); this.live_now(); } else live.later = setTimeout(() => { live.shown = performance.now(); this.live_now(); }, 400);
 	}
 }

@@ -10,6 +10,7 @@ The project consists of two main parts: an editor (CHSM) to draw state machines 
 CHSM (editor) features:
 * Shows one machine in two ways, both editable: as a hierarchical drawing, and as a [linear statechart](https://www.state-machine.com/linear-statechart-notation/).
 * Checks the machine while you draw, and runs it: send events, answer guards, watch the states.
+* Follows a running system, real or emulated: the active state, the transitions as they happen, and a heat map of where it spends its time, recently or on average.
 * Generates C, C++, C#, Rust, Java, Python, TypeScript, JavaScript, Verilog and VHDL, all from Jinja templates. Every language is tested against the simulation.
 * Files are HTML: any browser shows them without the editor. QModel files (`.qmodel`) can be opened and written; draw.io files can be written.
 * Comments can be added to any string. They are tooltips in the drawing and comments in the generated code.

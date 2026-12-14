@@ -1,6 +1,8 @@
 import json
+import os
 import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -69,14 +71,14 @@ def test_over_http(place):
         ask("list", {}, Origin="http://example.com")
     assert error.value.code == 403
     events = urllib.request.urlopen(f"{address}api/events", timeout=10)
-    port = ask("debug_start", {"port": 0})["port"]
+    port = ask("live_start", {"source": "listen", "options": {"port": 0}})["options"]["port"]
     with socket.create_connection(("127.0.0.1", port), timeout=5) as machine:
-        machine.sendall(b'{"type": "state", "active": ["s1"]}\n')
+        machine.sendall(b'noise @lamp off SWITCH on\r\n')
         seen = []
-        while "DEBUG_UPDATE" not in "".join(seen):
+        while '"move"' not in "".join(seen):
             seen.append(events.readline().decode())
-    assert '"active": ["s1"]' in "".join(seen)
-    ask("debug_stop", {})
+    assert '"signal": "SWITCH", "to": "on"' in "".join(seen)
+    ask("live_stop", {})
     server.shutdown()
 
 
@@ -90,3 +92,59 @@ def test_command_line(place, capsys, monkeypatch):
     assert main(["check", "lamp.html"]) == 0
     assert main(["new", "sensor", "."]) == 0 and main(["run", "sensor/inc/sensor.h"]) == 0
     assert main(["check", "other.html"]) == 1 and "no state machine" in capsys.readouterr().err
+
+
+def test_a_closed_page_gives_the_port_back(place, monkeypatch):
+    monkeypatch.setattr("chsm.service.LINGER", 0.05)
+    service = Service([place])
+    page = service.events()
+    assert next(page)[0]["type"] == "status"
+    service.call("live_start", {"source": "listen", "options": {"port": 0}})
+    with pytest.raises(ServiceError, match="in use|normally permitted"):
+        Service([place]).call("live_start", {"source": "listen", "options": {"port": service.live.options["port"]}})
+    page.close()
+    for _ in range(100):
+        if service.live is None:
+            return
+        time.sleep(0.02)
+    raise AssertionError("still connected")
+
+
+def test_reads_the_state_through_openocd(place):
+    """A stand-in for OpenOCD's Tcl port: the value changes from read to read."""
+    values, asked = iter([0, 0, 1, 1, 0]), []
+
+    def openocd(listener):
+        client, _ = listener.accept()
+        with client:
+            while command := client.recv(100):
+                asked.append(command)
+                client.sendall(f"{next(values, 0):#x}".encode() + b"\x1a")
+    service, heard = Service([place]), []
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        threading.Thread(target=openocd, args=(listener,), daemon=True).start()
+        page = service.events()
+        next(page)
+        service.call("live_start", {"source": "openocd", "options": {"variable": "0x20000010", "offset": "4", "host": "127.0.0.1", "port": str(listener.getsockname()[1]), "period": "1"}})
+        while len(heard) < 3:
+            heard += [m["value"] for m in next(page) if m["type"] == "value"]
+        service.close()
+    assert heard == [0, 1, 0] and asked[0] == b"read_memory 0x20000014 8 1\x1a"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="no pseudo terminals")
+def test_reads_a_serial_port(place):
+    pytest.importorskip("serial")
+    chip, port = os.openpty()
+    service = Service([place])
+    page = service.events()
+    next(page)
+    service.call("live_start", {"source": "serial", "options": {"device": os.ttyname(port), "baud": "115200"}})
+    os.write(chip, b"boot\r\n@lamp - - off\r\n@lamp off SWI")
+    os.write(chip, b"TCH on 12.5\r\n")
+    heard = []
+    while len(heard) < 2:
+        heard += [m for m in next(page) if m["type"] == "move"]
+    assert heard[1] == {"type": "move", "machine": "lamp", "from": "off", "signal": "SWITCH", "to": "on", "t": 12.5}
+    assert service.call("live_send", {"text": "SWITCH"}) == {"sent": True} and os.read(chip, 100).strip() == b"SWITCH"
+    service.close()

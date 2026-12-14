@@ -270,3 +270,27 @@ def test_a_function_that_chooses_the_state():
     for language, wanted in {"python": "self.state = self.back()", "rust": "self.state = self.actions.back(&mut self.variables)", "csharp": "this.CurrentState = this.back();",
                              "cpp": "state_ = back();", "verilog": "following = back;", "vhdl": "following <= back;"}.items():
         assert wanted in "".join(generate(model, "x", language).values()), language
+
+
+@pytest.mark.skipif(not shutil.which("gcc"), reason="gcc is not installed")
+def test_c_reports_where_it_is(tmp_path):
+    """Traced C, an action with the name of a generated function, and what the editor reads out of it."""
+    from chsm.live import Memory, moves, parse
+
+    model = build({"off": ("", []), "on": ("", ["entry/ lamp_init()", "TICK/ count()"]), "*": ("", [])}, [("*", "off", ""), ("off", "on", "SWITCH"), ("on", "off", "SWITCH")])
+    save(generate(model, "lamp", "c"), tmp_path)
+    (tmp_path / "main.c").write_text("""#include "lamp.h"
+lamp_t lamp;
+int main(void) { lamp_machine_init(&lamp); lamp_machine_dispatch(&lamp, LAMP_SWITCH); lamp_machine_dispatch(&lamp, LAMP_TICK); lamp_machine_dispatch(&lamp, LAMP_SWITCH); return 0; }
+""")
+    text = run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-DLAMP_TRACE", "-o", "lamp", "main.c", "lamp.c", "lamp_functions.c"], tmp_path) or run(["./lamp"], tmp_path)
+    assert text.splitlines() == ["@lamp - - off", "@lamp off SWITCH on", "@lamp on TICK on", "@lamp on SWITCH off"]
+    known = moves(machine(model))
+    assert known["numbers"] == ["off", "on"]
+    assert [f"{m['from']} {m['signal']} {m['to']}" in known["moves"] for m in map(parse, text.splitlines())] == [False, True, False, True]
+    place = Memory(str(tmp_path / "lamp"), "lamp")
+    assert place.address and place.seen(1) == {"type": "value", "machine": "lamp", "value": 1} and place.seen(1) is None
+    place.size = 4                                        # CRF: the value is the address of a function
+    address = next(a for a, n in place.names.items() if n == "lamp_machine_dispatch")
+    assert place.seen(address | 1)["name"] == "lamp_machine_dispatch"
+    run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-c", "lamp.c"], tmp_path)      # and without tracing

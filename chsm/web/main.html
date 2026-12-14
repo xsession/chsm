@@ -72,6 +72,19 @@
 			</div>
 			<div id="linear" tabindex="0"></div>
 		</section>
+		<div id="heat" role="group" aria-label="Heat map" hidden>
+			<b>Heat</b>
+			<div class="segments" role="radiogroup" aria-label="Heat map">
+				<button data-heat="off" role="radio">Off</button>
+				<button data-heat="recent" role="radio" title="The last seconds or minutes">Recent</button>
+				<button data-heat="average" role="radio" title="Since it was connected">Average</button>
+			</div>
+			<select aria-label="How far back">
+				<option value="5">5 s</option><option value="30">30 s</option><option value="120">2 min</option><option value="600">10 min</option><option value="3600">1 h</option>
+			</select>
+			<span class="scale" title="Share of the time in a state; how often a transition was taken, against the one taken most">0<i></i><span class="most"></span></span>
+			<button class="icon" data-clear title="Begin to count anew" aria-label="Begin to count anew"><svg viewBox="0 0 20 20"><path d="M5 10a5 5 0 1 0 2-4M7 3v3h3"/></svg></button>
+		</div>
 	</main>
 
 	<aside id="panel" aria-label="Panel">
@@ -80,14 +93,14 @@
 			<button data-tab="check" role="tab">Check <em id="count" hidden></em></button>
 			<button data-tab="run" role="tab">Simulate</button>
 			<button data-tab="code" role="tab">Code</button>
-			<button data-tab="debug" role="tab">Debug</button>
+			<button data-tab="live" role="tab">Live</button>
 			<button data-do="panel" class="icon close" aria-label="Close the panel">✕</button>
 		</nav>
 		<div class="body" id="tab-edit"></div>
 		<div class="body" id="tab-check"></div>
 		<div class="body" id="tab-run"></div>
 		<div class="body" id="tab-code"></div>
-		<div class="body" id="tab-debug"></div>
+		<div class="body" id="tab-live"></div>
 	</aside>
 
 	<nav class="bottom" aria-label="Views">
@@ -95,6 +108,7 @@
 		<button data-pane="linear"><svg viewBox="0 0 20 20"><path d="M4 5h12M7 10h9M7 15h9"/></svg>Linear</button>
 		<button data-pane="edit"><svg viewBox="0 0 20 20"><path d="m4 16 1-4 8-8 3 3-8 8z"/></svg>Edit</button>
 		<button data-pane="run"><svg viewBox="0 0 20 20"><path d="m6 4 10 6-10 6z"/></svg>Simulate</button>
+		<button data-pane="live"><svg viewBox="0 0 20 20"><path d="M2 11h4l2-6 4 11 2-5h4"/></svg>Live</button>
 		<button data-pane="code"><svg viewBox="0 0 20 20"><path d="m7 6-4 4 4 4m6-8 4 4-4 4"/></svg>Code</button>
 	</nav>
 

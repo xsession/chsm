@@ -15,6 +15,7 @@ export class LinearView {
 		this.editor = editor;
 		this.host = host;                                  // the element it scrolls in
 		this.svg = el('svg', { class: 'linear', role: 'tree', 'aria-label': 'State machine as an outline' }, host);
+		this.fx = el('g');                                 // what moves; it stays while the rest is drawn anew
 		this.folded = new Set();
 		this.drag = null;
 		const context = document.createElement('canvas').getContext('2d'), known = new Map();
@@ -43,7 +44,11 @@ export class LinearView {
 		this.svg.replaceChildren();
 		this.svg.setAttribute('width', width);
 		this.svg.setAttribute('height', height);
-		const back = el('g', {}, this.svg), wires = el('g', {}, this.svg), front = el('g', {}, this.svg);
+		const back = el('g', {}, this.svg);
+		this.under = el('g', { class: 'heat-under' }, this.svg);
+		const wires = el('g', {}, this.svg), front = el('g', {}, this.svg);
+		this.over = el('g', { class: 'heat-over' }, this.svg);
+		this.svg.append(this.fx);
 		const { active, transition: taken } = this.editor.running, chosen = this.editor.selection;
 		const errors = this.editor.marks;
 		for (const row of plan.rows) {
@@ -85,6 +90,7 @@ export class LinearView {
 			for (const r of turns) el('circle', { class: 'joint', cx: link.x, cy: r.y, r: 3 }, g);
 			for (const r of link.rows) el('rect', { class: 'handle', x: r.end + 4, y: r.y - 10, width: Math.max(20, link.x - r.end), height: 20, 'data-drag': r.index }, front);
 		}
+		this.editor.overlay?.paint();
 	}
 
 	isChosen(row, { type, id, line }) {

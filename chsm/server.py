@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import queue
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
@@ -61,18 +60,15 @@ def make(service: Service, port: int = 0) -> ThreadingHTTPServer:
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            listener = service.listen()
+            events = service.events()
             try:
-                while True:
-                    try:
-                        self.wfile.write(f"data: {json.dumps(listener.get(timeout=15))}\n\n".encode())
-                    except queue.Empty:
-                        self.wfile.write(b": still here\n\n")
+                for batch in events:
+                    self.wfile.write(f"data: {json.dumps(batch)}\n\n".encode() if batch else b": still here\n\n")
                     self.wfile.flush()
             except OSError:
                 pass
             finally:
-                service.leave(listener)
+                events.close()
 
         def log_message(self, *_args) -> None:
             pass

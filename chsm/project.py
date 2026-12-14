@@ -159,7 +159,10 @@ def generate(model: dict, name: str, target: str = "c", parameters: dict | None 
     values = {k: v.format(**words) if isinstance(v, str) else v for k, v in wanted.parameters.items()}
     if target == "crf":
         values["include_list"] = ["chsm.h", "cevent.h", "stdbool.h", f"{name}.h"]
-    values.update(words, **(parameters or {}))
+    # an action of the machine may have the name that a generated function would get (lamp_init)
+    used = {*data["functions"], *data["guards"], *data["choosers"]}
+    taken = any(f"{name}_{part}" in used for part in ("init", "dispatch", "trace", "state_name", "signal_name", "handle"))
+    values.update(words, api=f"{name}_machine" if taken else name, **(parameters or {}))
     if wanted.language:
         data["machine"] = flat(data, wanted.language)
     env, out = _environment(language=wanted.language), {}
