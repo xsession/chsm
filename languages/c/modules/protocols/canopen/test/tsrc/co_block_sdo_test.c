@@ -508,7 +508,7 @@ TEST(bk, sdo_ul_blk_str_timeout)
 
 	test_sdo_block(d1.obj_au8 + 7 * 7 * i, 7, 0, 0);
 
-	tick_ms(SDO_TIMEOUT);
+	tick_ms(node_st.config_st.sdo_timeout_ms_u32);
 	test_sdo_response(CO_SDO_ABORT, MLX_AU8_RW, CO_SDO_ABORT_TIMEOUT);
 
 	/* Check that an expedited trasnfer succeeds */

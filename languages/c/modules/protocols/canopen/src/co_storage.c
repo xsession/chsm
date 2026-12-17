@@ -72,8 +72,10 @@ bool co_storage_load(co_node_tst* node_pst)
     uint32_t        size_u32;
 
     if (NULL == self) return false;
-    self->store_u32 = 1;
-    self->restore_u32 = 1;
+    /* 0x1010:1 and 0x1011:1 read 1 when the device can do it on command */
+    self->store_u32 = self->write ? 1 : 0;
+    self->restore_u32 = self->write ? 1 : 0;
+    if (NULL == self->read) return false;
     size_u32 = self->read(self, self->buffer_pu8, self->buffer_size_u32);
 
     return (size_u32 <= self->buffer_size_u32) && co_storage_unpack(node_pst, self->buffer_pu8, size_u32);
@@ -84,7 +86,7 @@ static bool save(co_node_tst* node_pst, uint16_t attributes_u16)
     co_storage_tst* self = node_pst->config_st.storage_pst;
     uint32_t        size_u32;
 
-    if (NULL == self) return false;
+    if ((NULL == self) || (NULL == self->write)) return false;
     size_u32 = co_storage_pack(node_pst, self->buffer_pu8, self->buffer_size_u32, attributes_u16);
 
     return size_u32 && self->write(self, self->buffer_pu8, size_u32);
@@ -115,7 +117,7 @@ uint32_t co_storage_hook(od_access_tst* access_pst)
 
     signature_u32 = co_u32(access_pst->data_pu8);
     if (signature_u32 != (store_b ? 0x65766173u : 0x64616F6Cu)) return CO_SDO_ABORT_STORE_ERROR;     /* "save", "load" */
-    if (NULL == self) return CO_SDO_ABORT_LOCAL_STORE_ERROR;
+    if ((NULL == self) || (NULL == self->write)) return CO_SDO_ABORT_LOCAL_STORE_ERROR;
 
     return (store_b ? co_storage_store(access_pst->node_pst) : co_storage_restore(access_pst->node_pst)) ? 0 : CO_SDO_ABORT_HW_ERROR;
 }

@@ -120,6 +120,19 @@ static void co_send(chsm_tst *self, const cevent_tst *e_pst)
     (void)self;
 }
 
+/* What the node tells the application, without the changes of its NMT state, which these tests do not look at. */
+static const can_frame_tst* next_note(void)
+{
+	const cevent_tst* e_pst = q_st.get(&q_st);
+
+	while (e_pst && (SIG_CANOPEN_NMT_STATE == e_pst->sig))
+	{
+		CRF_GC(e_pst);
+		e_pst = q_st.get(&q_st);
+	}
+	return (const can_frame_tst *)e_pst;
+}
+
 static const cevent_tst		tick_1ms_st = {.sig = SIG_SYS_TICK_1ms};
 
 static void tick_ms(uint32_t tick_cnt_u32)
@@ -243,7 +256,7 @@ TEST(co, nodeguard_req)
 	TEST_ASSERT_EQUAL_HEX(0x7f, e_pst->mdl_un.bit_st.d0_u8);
 	CRF_GC(e_pst);
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_CANOPEN_NG_ACTIVE, e_pst->super.sig);
 	CRF_GC(e_pst);
@@ -282,7 +295,7 @@ TEST(co, nodeguard_toggle)
 		CRF_GC(e_pst);
 	}
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_CANOPEN_NG_ACTIVE, e_pst->super.sig);
 	CRF_GC(e_pst);
@@ -320,19 +333,19 @@ TEST(co, nodeguard_timeout)
 		CRF_GC(e_pst);
 	}
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_CANOPEN_NG_ACTIVE, e_pst->super.sig);
 	CRF_GC(e_pst);
 
 	tick_ms(node_st.config_st.guard_time_ms_u16 * node_st.config_st.life_time_factor_u16 - 2);
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NULL(e_pst);
 	
 	tick_ms(1);
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_CANOPEN_NG_INACTIVE, e_pst->super.sig);
 	CRF_GC(e_pst);
@@ -358,7 +371,7 @@ TEST(co, nmt_reset)
 
 	tick_ms(1);
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_SYS_RESET, e_pst->super.sig);
 	CRF_GC(e_pst);
@@ -409,7 +422,7 @@ TEST(co, nmt_start)
 		CRF_GC(e_pst);
 	}
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_CANOPEN_NG_ACTIVE, e_pst->super.sig);
 	CRF_GC(e_pst);
@@ -472,7 +485,7 @@ TEST(co, nmt_preop)
 		CRF_GC(e_pst);
 	}
 
-	e_pst = (const can_frame_tst *)q_st.get(&q_st);
+	e_pst = next_note();
 	TEST_ASSERT_NOT_NULL(e_pst);
 	TEST_ASSERT_EQUAL(SIG_CANOPEN_NG_ACTIVE, e_pst->super.sig);
 	CRF_GC(e_pst);
@@ -559,7 +572,7 @@ TEST(co, sdo_abort_obj_len_mismatch)
 
 	tick_ms(1);
 
-	test_sdo_response(CO_SDO_ABORT, MLX_U16_RW, CO_SDO_ABORT_LENGTH_MISMATCH);
+	test_sdo_response(CO_SDO_ABORT, MLX_U16_RW, CO_SDO_ABORT_LENGTH_TOO_LOW);
 	
 	TEST_ASSERT_EQUAL_HEX32(0, obj_u16);
 }

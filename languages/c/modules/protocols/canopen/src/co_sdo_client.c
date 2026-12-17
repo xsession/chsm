@@ -47,6 +47,7 @@ bool co_sdo_read(co_sdo_client_tst* self, uint8_t node_id_u8, uint32_t mlx_u32, 
 static void go(co_sdo_client_tst* self, uint8_t step_u8)
 {
     self->next_u8 = step_u8;
+    if (CO_SDO_STAY != step_u8) self->in_block_b = CO_SDO_UL_BLOCK_RECEIVE == step_u8;
 }
 
 static bool send(co_sdo_client_tst* self, uint8_t command_u8, uint32_t low_u32, uint32_t high_u32)
@@ -226,6 +227,12 @@ void client_tick(chsm_tst *_self, const cevent_tst *e_pst)
 
     self->timer_u32++;
     if (!self->sent_b) self->sent_b = send_request(self, self->wanted_u8);
+    if (self->in_block_b && (++self->quiet_u16 >= SDO_BLOCK_PAUSE_MS))
+    {
+        send(self, CO_SDO_UL_RESP_BLK_ACK, self->sequence_u8 | (CO_SDO_CLIENT_BLOCK_SIZE << 8), 0);
+        self->sequence_u8 = 0;
+        self->quiet_u16 = 0;
+    }
     (void)e_pst;
 }
 
@@ -236,6 +243,7 @@ static bool answer(co_sdo_client_tst* self, const cevent_tst *e_pst, uint8_t* da
     if (!co_frame_is(f_pst, self->receive_id_u16) || (8 != co_frame_dlc(f_pst))) return false;
 
     co_frame_data(f_pst, data_au8);
+    self->quiet_u16 = 0;
     if ((CO_SDO_ABORT == data_au8[0]) || (!segment_b && (4 == data_au8[0] >> 5)))
     {
         uint32_t abort_u32 = co_u32(data_au8 + 4);

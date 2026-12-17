@@ -115,6 +115,7 @@ struct co_node_tst
     uint8_t                 raised_u8;              // internal signals for the services
     uint8_t                 sync_counter_u8;
     bool                    bootup_due_b;
+    bool                    start_due_b;            // start_by_itself_b, until the node is in pre-operational
     uint32_t                heartbeat_timer_u32;
     co_nmt_event_tst        nmt_event_st;
 };

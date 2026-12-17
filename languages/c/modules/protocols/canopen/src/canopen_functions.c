@@ -56,7 +56,7 @@ static void send_bootup(co_node_tst* self)
     uint8_t         state_u8 = CO_NMT_STATE_BOOTUP;
 
     self->bootup_due_b = (self->node_id_u8 <= 127) && !co_send_frame(&self->sdo_st, CO_NMT + self->node_id_u8, &state_u8, 1);
-    if (self->config_st.start_by_itself_b) self->command_u8 = CO_NMT_CMD_START;
+    self->start_due_b = self->config_st.start_by_itself_b;
 }
 
 static void load_parameters(co_node_tst* self)
@@ -115,7 +115,9 @@ void co_enter(chsm_tst *_self, const cevent_tst *e_pst, uint8_t state_u8)
 {
     co_node_tst* self = (co_node_tst *)_self;
 
-    self->command_u8 = CO_NMT_CMD_NONE;
+    /* a node that starts by itself goes on from pre-operational after boot-up, as if a master had said so */
+    self->command_u8 = ((CO_NMT_STATE_PREOP == state_u8) && self->start_due_b) ? CO_NMT_CMD_START : CO_NMT_CMD_NONE;
+    self->start_due_b = false;
     if (self->nmt_state_u8 != state_u8)
     {
         self->nmt_state_u8 = state_u8;

@@ -14,6 +14,14 @@
 #define SDO_BLOCK_SIZE 7
 #endif
 
+/*
+ * A block that stops before its end lost its last segments, or the answer to it was lost. After this many quiet
+ * milliseconds the receiver confirms what it has, so the sender goes on without waiting for the timeout (like CANopenNode).
+ */
+#ifndef SDO_BLOCK_PAUSE_MS
+#define SDO_BLOCK_PAUSE_MS 20
+#endif
+
 typedef struct sdo_par_tst
 {
     uint32_t                cob_client_u32;     // sub 1, client to server
@@ -56,6 +64,8 @@ typedef struct sdo_tst
     uint8_t                 held_u8;                // segment_au8 is in use
     bool                    crc_b;
     bool                    last_b;
+    bool                    in_block_b;             // receiving segments of a block download
+    uint16_t                quiet_u16;              // ms since the last frame
     uint8_t                 held_au8[8];            // a short value
     uint8_t                 segment_au8[7];         // block download: the last segment, its length is not known yet
 } sdo_tst;

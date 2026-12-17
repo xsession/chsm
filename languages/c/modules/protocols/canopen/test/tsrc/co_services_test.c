@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "unity_fixture.h"
 #include "co_master.h"
 #include "sdo_common.h"
@@ -38,7 +39,7 @@ typedef union note_tun
     co_sdo_client_event_tst     sdo_st;
 } note_tun;
 
-static wire_tst                 bus_ast[4096];
+static wire_tst                 bus_ast[8192];
 static uint32_t                 bus_count_u32, bus_done_u32, now_u32;
 static struct {const void* from_pv; note_tun event_un;} notes_ast[512];
 static uint32_t                 note_count_u32;
@@ -53,6 +54,7 @@ static co_heartbeat_tst         watch_st;
 static co_emcy_tst              desk_emcy_st;
 static co_remote_tst            remote_st;
 static bool                     with_remote_b;
+static const cevent_tst*        desk_queue_apst[8], *pump_queue_apst[8];   /* not used: the test dispatches itself */
 static const od_entry_tst       desk_entries_cast[] = {OD_ENTRY_TERMINATOR};
 static object_dictionary_tst    desk_od_st = {.objects_ast = desk_entries_cast};
 
@@ -116,7 +118,11 @@ static void node_send(chsm_tst* self, const cevent_tst* e_pst)
     if (SIG_CAN_FRAME == e_pst->sig)
     {
         const can_frame_tst*    f_pst = (const can_frame_tst *)e_pst;
-        wire_tst*               w_pst = &bus_ast[bus_count_u32++];
+        wire_tst*               w_pst;
+
+        /* long transfers: the log begins again once all of it has been delivered */
+        if ((bus_count_u32 > sizeof bus_ast / sizeof bus_ast[0] - 64) && (bus_done_u32 == bus_count_u32)) bus_count_u32 = bus_done_u32 = 0;
+        w_pst = &bus_ast[bus_count_u32++];
 
         TEST_ASSERT_LESS_THAN_UINT32(sizeof bus_ast / sizeof bus_ast[0], bus_count_u32);
         *w_pst = (wire_tst){.id_u16 = co_frame_id(f_pst), .rtr_b = co_frame_rtr(f_pst), .dlc_u8 = co_frame_dlc(f_pst), .from_pv = self, .ms_u32 = now_u32};
@@ -151,6 +157,11 @@ static void deliver(void)
         const wire_tst* w_pst = &bus_ast[bus_done_u32++];
         can_frame_tst   frame_st = {.super.sig = SIG_CAN_FRAME, .header_un = CAN_HDR(w_pst->id_u16, w_pst->rtr_b, w_pst->dlc_u8)};
 
+        if (getenv("CO_TRACE"))
+        {
+            printf("\n%5u %03X%s", (unsigned)w_pst->ms_u32, w_pst->id_u16, w_pst->rtr_b ? " r" : "");
+            for (uint8_t i = 0; i < w_pst->dlc_u8; i++) printf(" %02X", w_pst->data_au8[i]);
+        }
         if (loses_pft && loses_pft(w_pst)) continue;
         frame_st.mdl_un.all_u32 = co_u32(w_pst->data_au8);
         frame_st.mdh_un.all_u32 = co_u32(w_pst->data_au8 + 4);
@@ -263,7 +274,7 @@ static void start(uint8_t pump_id_u8)
     static const co_comm_tst        comm_cst = {.error_behaviour_u8 = 1};
 
     memset(&desk_st, 0, sizeof desk_st);
-    chsm_ctor(&desk_st.super, co_node_top, NULL, 0, 0);
+    chsm_ctor(&desk_st.super, co_node_top, desk_queue_apst, 4, 4);
     desk_st.super.send = node_send;
     desk_st.config_st = (co_node_cfg_tst){.node_id_u8 = DESK_ID, .sdo_timeout_ms_u32 = 1000, .od_pst = &desk_od_st, .defaults_pst = &comm_cst};
     co_sdo_client_add(&desk_st, &client_st, &sdo_cst, 200);
@@ -273,7 +284,7 @@ static void start(uint8_t pump_id_u8)
     if (with_remote_b) co_remote_add(&desk_st, &remote_st, remote_st.config_pst, &client_st);
 
     memset(&pump_node_st, 0, sizeof pump_node_st);
-    chsm_ctor(&pump_node_st.super, co_node_top, NULL, 0, 0);
+    chsm_ctor(&pump_node_st.super, co_node_top, pump_queue_apst, 4, 4);
     pump_node_st.super.send = node_send;
     pump_node_setup(pump_id_u8);
 
@@ -303,6 +314,14 @@ TEST_SETUP(sv)
 {
     static bool kept_b;
 
+    static uint8_t      pool_au8[64 * 32];
+    static cpool_tst    pool_ast[1];
+    static chsm_tst*    none_apst[] = {NULL};
+
+    /* frames live only while they are sent: a small pool of its own */
+    memset(pool_ast, 0, sizeof pool_ast);
+    cpool_init(pool_ast, pool_au8, 64, 32);
+    crf_init(&crf, none_apst, pool_ast, 1);
     if (!kept_b) fresh_st = pump_od_st;
     kept_b = true;
     pump_od_st = fresh_st;
@@ -318,6 +337,32 @@ TEST_TEAR_DOWN(sv)
 }
 
 /* ---- NMT, boot-up, heartbeat, guarding ---- */
+
+/* A node without a master (the master itself, say) is operational right after its boot-up, and again after a reset. */
+TEST(sv, start_by_itself)
+{
+    start(PUMP_ID);
+    TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_PREOP, desk_st.nmt_state_u8);
+
+    desk_st.config_st.start_by_itself_b = true;
+    co_nmt_send(&desk_st, CO_NMT_CMD_RESET_COMM, DESK_ID);
+    ms(2);
+    TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_OPERATIONAL, desk_st.nmt_state_u8);
+    TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_PREOP, pump_node_st.nmt_state_u8);
+    co_nmt_send(&desk_st, CO_NMT_CMD_PREOP, DESK_ID);
+    ms(2);
+    TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_PREOP, desk_st.nmt_state_u8);
+    ms(10);
+    TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_PREOP, desk_st.nmt_state_u8);
+
+    memset(&desk_st, 0, sizeof desk_st);
+    chsm_ctor(&desk_st.super, co_node_top, desk_queue_apst, 4, 4);
+    desk_st.super.send = node_send;
+    desk_st.config_st = (co_node_cfg_tst){.node_id_u8 = DESK_ID, .sdo_timeout_ms_u32 = 1000, .od_pst = &desk_od_st, .start_by_itself_b = true};
+    chsm_init(&desk_st.super);
+    ms(2);
+    TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_OPERATIONAL, desk_st.nmt_state_u8);
+}
 
 TEST(sv, boot_and_states)
 {
@@ -459,6 +504,7 @@ static void round_trip(uint32_t size_u32, bool block_b)
 {
     static uint8_t out_au8[4096], in_au8[4096];
 
+    forget();
     for (uint32_t i = 0; i < size_u32; i++) out_au8[i] = pattern(i + size_u32);
     memset(program_au8, 0, sizeof program_au8);
     TEST_ASSERT_TRUE(co_sdo_write(&client_st, PUMP_ID, OD_MLX(0x1F50, 0), out_au8, size_u32, block_b));
@@ -467,6 +513,7 @@ static void round_trip(uint32_t size_u32, bool block_b)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(out_au8, program_au8, size_u32);
 
     program_size_u32 = size_u32;
+    forget();
     memset(in_au8, 0, sizeof in_au8);
     TEST_ASSERT_TRUE(co_sdo_read(&client_st, PUMP_ID, OD_MLX(0x1F50, 0), in_au8, sizeof in_au8, block_b));
     TEST_ASSERT_EQUAL_HEX32(0, finish());
@@ -497,13 +544,16 @@ static bool lose_segments(const wire_tst* w_pst)
     uint8_t d0_u8 = w_pst->data_au8[0];
     bool    segment_b = ((CO_SDO_RX + PUMP_ID == w_pst->id_u16) || (CO_SDO_TX + PUMP_ID == w_pst->id_u16)) && (d0_u8 & 0x7F) && ((d0_u8 & 0x7F) <= 16);
 
-    return segment_b && (0 == ++lose_count_u32 % lose_every_u32);
+    /* at random, one in lose_every_u32: a fixed period could hit the same segment of every block */
+    lose_count_u32 = lose_count_u32 * 1103515245u + 12345u;
+    return segment_b && (0 == (lose_count_u32 >> 16) % lose_every_u32);
 }
 
 TEST(sv, sdo_blocks_with_lost_segments)
 {
     begin();
     loses_pft = lose_segments;
+    lose_count_u32 = 1;
     for (lose_every_u32 = 3; lose_every_u32 < 23; lose_every_u32++)
     {
         round_trip(700, true);
@@ -1158,7 +1208,7 @@ TEST(sv, master_boots_a_node)
     TEST_ASSERT_EQUAL(CO_REMOTE_LOST, note(&desk_st, SIG_CANOPEN_REMOTE, 0)->remote_st.state_en);
     pump_od_st = fresh_st;
     memset(&pump_node_st, 0, sizeof pump_node_st);
-    chsm_ctor(&pump_node_st.super, co_node_top, NULL, 0, 0);
+    chsm_ctor(&pump_node_st.super, co_node_top, pump_queue_apst, 4, 4);
     pump_node_st.super.send = node_send;
     pump_node_setup(PUMP_ID);
     pump_dead_b = false;
@@ -1202,16 +1252,19 @@ TEST(sv, master_refuses_the_wrong_device)
     static const co_remote_cfg_tst write_cst = {.node_id_u8 = PUMP_ID, .writes_ast = wrong_write_cast, .write_count_u8 = 1, .retry_ms_u16 = 100};
 
     TEST_ASSERT_EQUAL(CO_REMOTE_WRONG, manage(&product_cst));
-    TEST_ASSERT_EQUAL_HEX32(0x501, remote_st.value_u32);
+    TEST_ASSERT_EQUAL_HEX32(0x501, remote_st.event_st.value_u32);
+    TEST_ASSERT_EQUAL_HEX32(OD_MLX(0x1018, 2), remote_st.event_st.mlx_u32);
     TEST_ASSERT_EQUAL_HEX8(CO_NMT_STATE_PREOP, pump_node_st.nmt_state_u8);
 
     forget();
     TEST_ASSERT_EQUAL(CO_REMOTE_REFUSED, manage(&write_cst));
-    TEST_ASSERT_EQUAL_HEX32(CO_SDO_ABORT_VALUE_TOO_HIGH, remote_st.value_u32);
+    TEST_ASSERT_EQUAL_HEX32(CO_SDO_ABORT_VALUE_TOO_HIGH, remote_st.event_st.value_u32);
+    TEST_ASSERT_EQUAL_HEX32(OD_MLX(0x2104, 0), remote_st.event_st.mlx_u32);
 }
 
 TEST_GROUP_RUNNER(sv)
 {
+    RUN_TEST_CASE(sv, start_by_itself);
     RUN_TEST_CASE(sv, boot_and_states);
     RUN_TEST_CASE(sv, reset_communication_loads_the_defaults);
     RUN_TEST_CASE(sv, heartbeat);

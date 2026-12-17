@@ -80,6 +80,8 @@ struct co_sdo_client_tst
     bool                    crc_b;
     bool                    last_b;
     bool                    busy_b;
+    bool                    in_block_b;             // receiving segments of a block upload
+    uint16_t                quiet_u16;              // ms since the last frame
     co_sdo_client_event_tst event_st;
 };
 

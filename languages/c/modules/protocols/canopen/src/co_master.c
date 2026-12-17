@@ -98,7 +98,8 @@ void remote_identify(chsm_tst *_self, const cevent_tst *e_pst)
     for (;;)
     {
         uint32_t    mlx_u32 = self->step_u8 ? OD_MLX(0x1018, self->step_u8) : OD_MLX(0x1000, 0);
-        uint32_t    expected_u32 = self->step_u8 ? config_pst->identity_au32[self->step_u8 - 1] : config_pst->device_type_u32;
+        uint32_t    expected_u32 = (0 == self->step_u8) ? config_pst->device_type_u32 :
+                                   (self->step_u8 <= 4) ? config_pst->identity_au32[self->step_u8 - 1] : 0;
 
         if (self->waiting_b)
         {

@@ -11,6 +11,7 @@
 static void sdo_go(sdo_tst* self, sdo_next_ten next_en)
 {
     self->next_u8 = next_en;
+    if (SDO_STAY != next_en) self->in_block_b = SDO_BLOCK_DL == next_en;
 }
 
 static bool reply(sdo_tst* self, uint8_t command_u8, uint32_t low_u32, uint32_t high_u32)
@@ -187,7 +188,7 @@ static uint32_t expedited_download(sdo_tst* self, uint8_t* data_au8)
     if (abort_u32) return abort_u32;
     if ((size_u32 > 4) || ((size_u32 != self->active_obj_pst->size_u32) && !is(self, OD_ATTR_DOMAIN | OD_ATTR_STRING)))
     {
-        return CO_SDO_ABORT_LENGTH_MISMATCH;
+        return (size_u32 > self->active_obj_pst->size_u32) ? CO_SDO_ABORT_LENGTH_TOO_HIGH : CO_SDO_ABORT_LENGTH_TOO_LOW;
     }
 
     abort_u32 = store(self, data_au8 + 4, size_u32);
@@ -308,6 +309,7 @@ static bool take(sdo_tst* self, const cevent_tst *e_pst, uint8_t* data_au8)
 
     co_frame_data(f_pst, data_au8);
     self->timer_u32 = 0;
+    self->quiet_u16 = 0;
     return true;
 }
 
@@ -423,17 +425,26 @@ void sdo_dl_subblock(chsm_tst *_self, const cevent_tst *e_pst)
 
     if (sequence_u8 == self->sequence_u8 + 1)
     {
-        uint32_t abort_u32 = release(self, 7, self->segment_au8);
+        uint32_t abort_u32 = 0;
 
+        self->sequence_u8 = sequence_u8;
+        self->last_b = 0 != (data_au8[0] & 0x80);
+        if (self->last_b)
+        {
+            /* how many of its bytes count, the end of the transfer tells */
+            memcpy(self->segment_au8, data_au8 + 1, 7);
+            self->held_u8 = 7;
+        }
+        else
+        {
+            self->crc_u16 = co_crc(self->crc_u16, data_au8 + 1, 7);
+            abort_u32 = store(self, data_au8 + 1, 7);
+        }
         if (abort_u32)
         {
             abort_with(self, abort_u32);
             return;
         }
-        memcpy(self->segment_au8, data_au8 + 1, 7);
-        self->held_u8 = 7;
-        self->sequence_u8 = sequence_u8;
-        self->last_b = 0 != (data_au8[0] & 0x80);
     }
 
     /* End of the block: what came in order counts, the client repeats the rest. */
@@ -495,6 +506,7 @@ void sdo_ul_burst(chsm_tst *_self, const cevent_tst *e_pst)
 {
     sdo_tst* self = (sdo_tst *)_self;
 
+    if (SIG_SYS_TICK_1ms == e_pst->sig) self->timer_u32++;
     while (!self->last_b && (self->sequence_u8 < self->block_size_u8))
     {
         uint8_t     data_au8[8] = {0};
@@ -547,12 +559,14 @@ void sdo_ul_block_ack(chsm_tst *_self, const cevent_tst *e_pst)
     if (confirmed_u32 > self->size_u32) confirmed_u32 = self->size_u32;
     self->last_b = self->last_b && (data_au8[1] == self->sequence_u8);
     self->offset_u32 = self->block_start_u32;
+    self->block_size_u8 = data_au8[2];
     while (self->crc_b && (self->offset_u32 < confirmed_u32))
     {
         uint8_t     size_u8 = (confirmed_u32 - self->offset_u32 < 7) ? (uint8_t)(confirmed_u32 - self->offset_u32) : 7;
+        uint8_t     piece_au8[7];
 
-        if (fetch(self, data_au8 + 1, size_u8)) break;
-        self->crc_u16 = co_crc(self->crc_u16, data_au8 + 1, size_u8);
+        if (fetch(self, piece_au8, size_u8)) break;
+        self->crc_u16 = co_crc(self->crc_u16, piece_au8, size_u8);
         self->offset_u32 += size_u8;
         if (self->offset_u32 == confirmed_u32) break;
     }
@@ -569,7 +583,6 @@ void sdo_ul_block_ack(chsm_tst *_self, const cevent_tst *e_pst)
         return;
     }
 
-    self->block_size_u8 = data_au8[2];
     sdo_ul_burst(_self, e_pst);
 }
 
@@ -596,7 +609,16 @@ void sdo_enter(chsm_tst *_self, const cevent_tst *e_pst)
 
 void sdo_tick(chsm_tst *_self, const cevent_tst *e_pst)
 {
-    ((sdo_tst *)_self)->timer_u32++;
+    sdo_tst* self = (sdo_tst *)_self;
+
+    self->timer_u32++;
+    if (self->in_block_b && (++self->quiet_u16 >= SDO_BLOCK_PAUSE_MS))
+    {
+        /* confirm the segments that came in order: the client sends the rest again */
+        reply(self, CO_SDO_DL_REQ_BLK_ACK, self->sequence_u8 | (SDO_BLOCK_SIZE << 8), 0);
+        self->sequence_u8 = 0;
+        self->quiet_u16 = 0;
+    }
     (void)e_pst;
 }
 
