@@ -20,7 +20,7 @@
     X(lsm303agr_magnetic) X(lsm303dlhc_accelerometer) X(lsm303dlhc_magnetic) X(lsm6ds3) X(lsm6ds33) X(lsm6ds3trc) \
     X(lsm6dsl) X(lsm6dso) X(lsm6dso32) X(lsm6dsox) X(lsm9ds0_gyroscope) X(lsm9ds0_motion) X(lsm9ds1_imu) \
     X(lsm9ds1_magnetic) X(ltc2471) X(ltc2473) X(ltr303) X(ltr329) X(ltr390) X(max30100) X(max31855) X(max31856) \
-    X(max31865) X(max31865_pt1000) X(max44009) X(mcp9600) X(mcp9601) X(mcp9808) X(mlx90393) X(mlx90614) \
+    X(max31865) X(max31865_pt1000) X(max44009) X(max6675) X(mcp9600) X(mcp9601) X(mcp9808) X(mlx90393) X(mlx90614) \
     X(mlx90632) X(mlx90640) X(mma8451) X(mmc5603) X(mpl115a2) X(mpl3115a2) X(mpr121) X(mprls) X(mpu6050) \
     X(ms8607_pt) X(ms8607_rh) X(msa301) X(msa311) X(nau7802) X(opt4048) X(pct2075) X(pmsa003i) X(qmc5883l) \
     X(qmc5883p) X(rcwl1601) X(scd30) X(scd40) X(scd41) X(scd43) X(seesaw_soil) X(sen54) X(sen55) X(sen66) X(sgp30) \
