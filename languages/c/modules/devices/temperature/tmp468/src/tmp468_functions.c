@@ -61,7 +61,7 @@ void tmp468_init(chsm_tst *self, const cevent_tst *e_pst)
     _self->t_st.read_data_pu8  = _self->rx_buff_au8;
     _self->t_st.write_data_pu8 = _self->tx_buff_au8;
 
-    tmp468_set_state(self, e_pst, S_TMP468);
+    tmp468_set_state(self, e_pst, 0);       /* in no numbered (leaf) state yet */
 }
 
 void tmp468_10ms_callback(chsm_tst *self, const cevent_tst *e_pst)
@@ -88,8 +88,6 @@ void tmp468_send_offline_event(chsm_tst *self, const cevent_tst *e_pst)
 void tmp468_send_online_event(chsm_tst *self, const cevent_tst *e_pst)
 {
     tmp468_tst *_self = (tmp468_tst *)self;
-
-    tmp468_set_state(self, e_pst, S_ONLINE);
 
     TYPEOF(SIG_TMP468_ONLINE) *online_pst = CRF_NEW(SIG_TMP468_ONLINE);
 

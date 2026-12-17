@@ -150,8 +150,11 @@ class Simulator:
         state = self.data["states"][self.current]
         known = state["signals"].get(signal)
         for key, guard in (known or {"guards": {}})["guards"].items():
-            if (not key or self._ask(guard)) and self._go(guard):
-                return True
+            if not key or self._ask(guard):
+                if self._go(guard):
+                    return True
+                if key:                                   # a guard that holds ends the branches, even without a transition
+                    break
         for guard in state["guards"].values():            # evaluated after every event
             if guard["guard_func"] and self._ask(guard) and self._go(guard):
                 return True

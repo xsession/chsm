@@ -1,6 +1,6 @@
 {% set p = data.template_params %}
 {% set m = data.machine %}
-{% macro run(b, i) %}
+{% macro run(b, i, inner=False) %}
 {% for c in b.calls %}
 {{ i }}self.{{ c.name }}({{ c.args | join(', ') }})
 {% endfor %}
@@ -10,15 +10,18 @@
 {% elif b.chooser %}
 {{ i }}self.state = self.{{ b.chooser.name }}({{ b.chooser.args | join(', ') }})
 {{ i }}return
+{% elif inner and b.guard %}
+{{ i }}break
 {% elif not b.calls %}
 {{ i }}pass
 {% endif %}
 {% endmacro %}
-{% macro tries(branches, i) %}
+{# a guard that holds ends the signal's branches, even without a transition; what follows the signals still runs #}
+{% macro tries(branches, i, inner=False) %}
 {% for b in branches %}
 {% if b.guard %}
 {{ i }}if self.{{ b.guard.name }}({{ b.guard.args | join(', ') }}):
-{{ run(b, i ~ '    ') }}
+{{ run(b, i ~ '    ', inner) }}
 {%- else %}
 {{ run(b, i) }}
 {%- endif %}
@@ -78,7 +81,12 @@ class {{ p.Name }}:
         {{ "if" if loop.first else "elif" }} self.state is State.{{ s.word }}:
 {% for g in s.signals %}
             {{ "if" if loop.first else "elif" }} signal is Signal.{{ g.word }}:
+{% if g.branches | selectattr('guard') | rejectattr('target') | rejectattr('chooser') | list %}
+                for _ in (0,):
+{{ tries(g.branches, '                    ', True) }}
+{%- else %}
 {{ tries(g.branches, '                ') }}
+{%- endif %}
 {%- endfor %}
 {{ tries(s.after, '            ') }}
 {%- if not s.signals and not s.after %}

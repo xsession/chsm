@@ -5,7 +5,7 @@
 {% if moved %}{ {% for a in c.args %}let p{{ loop.index }} = {{ cast(a, c.types[loop.index0]) }}; {% endfor %}{% endif %}self.actions.{{ c.name }}(&mut self.variables{% for a in c.args %}, {{ "p" ~ loop.index if moved else cast(a, c.types[loop.index0]) }}{% endfor %}){{ " }" if moved }}
 {%- endmacro %}
 {% macro cast(a, type) %}{{ a | rust_cast(type) }}{% endmacro %}
-{% macro run(b, i) %}
+{% macro run(b, i, inner=False) %}
 {% for c in b.calls %}
 {{ i }}{{ call(c) }};
 {% endfor %}
@@ -15,13 +15,16 @@
 {% elif b.chooser %}
 {{ i }}self.state = {{ call(b.chooser) }};
 {{ i }}return;
+{% elif inner and b.guard %}
+{{ i }}break 'branches;
 {% endif %}
 {% endmacro %}
-{% macro tries(branches, i) %}
+{# a guard that holds ends the signal's branches, even without a transition; what follows the signals still runs #}
+{% macro tries(branches, i, inner=False) %}
 {% for b in branches %}
 {% if b.guard %}
 {{ i }}if {{ call(b.guard) }} {
-{{ run(b, i ~ '    ') }}{{ i }}}
+{{ run(b, i ~ '    ', inner) }}{{ i }}}
 {% else %}
 {{ run(b, i) }}
 {%- endif %}
@@ -108,7 +111,11 @@ impl<A: Actions> {{ p.Name }}<A> {
                 match signal {
 {% for g in s.signals %}
                     Signal::{{ g.word }} => {
-{{ tries(g.branches, '                        ') }}                    }
+{% if g.branches | selectattr('guard') | rejectattr('target') | rejectattr('chooser') | list %}
+                        'branches: {
+{{ tries(g.branches, '                            ', True) }}                        }
+{% else %}
+{{ tries(g.branches, '                        ') }}{% endif %}                    }
 {% endfor %}
                     #[allow(unreachable_patterns)]
                     _ => {}

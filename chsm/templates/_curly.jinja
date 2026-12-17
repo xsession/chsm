@@ -1,5 +1,5 @@
 {# What JavaScript, TypeScript, Java and C# write alike. ``o``: this_, state (name of the field), opens (before "{") #}
-{% macro run(b, i, field) %}
+{% macro run(b, i, field, inner=False) %}
 {% for c in b.calls %}
 {{ i }}this.{{ c.name }}({{ c.args | join(', ') }});
 {% endfor %}
@@ -9,13 +9,16 @@
 {% elif b.chooser %}
 {{ i }}this.{{ field }} = this.{{ b.chooser.name }}({{ b.chooser.args | join(', ') }});
 {{ i }}return;
+{% elif inner and b.guard %}
+{{ i }}break;
 {% endif %}
 {% endmacro %}
-{% macro tries(branches, i, field) %}
+{# a guard that holds ends the signal's branches, even without a transition; what follows the signals still runs #}
+{% macro tries(branches, i, field, inner=False) %}
 {% for b in branches %}
 {% if b.guard %}
 {{ i }}if (this.{{ b.guard.name }}({{ b.guard.args | join(', ') }})) {
-{{ run(b, i ~ '    ', field) }}{{ i }}}
+{{ run(b, i ~ '    ', field, inner) }}{{ i }}}
 {% else %}
 {{ run(b, i, field) }}
 {%- endif %}
@@ -30,7 +33,7 @@
                 switch (signal) {
 {% for g in s.signals %}
                     case {{ label_signal }}{{ g.word }}:
-{{ tries(g.branches, '                        ', field) }}{{ "                        break;\n" if not g.ends }}
+{{ tries(g.branches, '                        ', field, True) }}{{ "                        break;\n" if not g.ends }}
 {%- endfor %}
                     default:
                         break;

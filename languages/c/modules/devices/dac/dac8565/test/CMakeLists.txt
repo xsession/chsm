@@ -9,7 +9,7 @@ add_module_test(
         tinc
     LINK 
         unity
-        i2c_drv_mock
+        spi_drv_mock
         dac8565
     DEFINES
         NDEBUG 

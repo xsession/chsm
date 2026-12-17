@@ -16,6 +16,11 @@ from chsm.simulate import Simulator
 
 SEEDS = [int(s) for s in os.environ.get("CHSM_SEEDS", "1 2 3 4").split()]
 MODELS = {f"m{s}": anything(s) for s in SEEDS}
+# A guarded transition back into its own state is internal: when its guard holds, nothing after it runs (the DAC8565 module).
+MODELS["again"] = build({"s1": ("", ["entry/ in_s1()"]), "s2": ("", ["entry/ in_s2()"]), "*": ("", [])},
+                               [("*", "s1", ""), ("s1", "s2", "A [g0()]/ f0()"), ("s2", "s2", "B [g1()]/ f1()"),
+                                ("s2", "s2", "B [g2(3)]/ f2(7)"), ("s2", "s1", "B/ f0()"), ("s2", "s1", "A")],
+                               variables=anything(1)["variables"])
 EVENTS = 60
 
 

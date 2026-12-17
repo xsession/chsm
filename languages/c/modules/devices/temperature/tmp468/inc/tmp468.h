@@ -111,6 +111,7 @@ typedef struct
 chsm_result_ten tmp468_top(chsm_tst *self, const cevent_tst *e_pst);
 
 bool tmp468_timeout(chsm_tst *self, const cevent_tst *e_pst, uint32_t timeout_u32);
+bool tmp468_status_timeout(chsm_tst *self, const cevent_tst *e_pst, uint32_t timeout_u32);
 bool tmp468_error_count(chsm_tst *self, const cevent_tst *e_pst, uint16_t error_cnt_threshold_u16);
 void tmp468_set_state(chsm_tst *self, const cevent_tst *e_pst, uint16_t state_id);
 

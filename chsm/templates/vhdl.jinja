@@ -2,7 +2,7 @@
 {% set m = data.machine %}
 {% set sw = (m.states | length - 1) | bits %}
 {% set ew = (m.signals | length - 1) | bits %}
-{% macro run(b, i) %}
+{% macro run(b, i, inner=False) %}
 {% for c in b.calls %}
 {{ i }}next_{{ c.port }} <= '1';
 {% endfor %}
@@ -12,14 +12,17 @@
 {% elif b.chooser %}
 {{ i }}following <= {{ b.chooser.port }};
 {{ i }}taken := true;
+{% elif inner and b.guard %}
+{{ i }}done := true;
 {% elif not b.calls %}
 {{ i }}null;
 {% endif %}
 {% endmacro %}
-{% macro tries(branches, i) %}
+{# a guard that holds ends the signal's branches (done), even without a transition; what follows the signals still runs #}
+{% macro tries(branches, i, inner=False) %}
 {% for b in branches %}
-{{ i }}if not taken{{ " and " ~ b.guard.port ~ " = '1'" if b.guard }} then
-{{ run(b, i ~ '    ') }}{{ i }}end if;
+{{ i }}if not taken{{ " and not done" if inner }}{{ " and " ~ b.guard.port ~ " = '1'" if b.guard }} then
+{{ run(b, i ~ '    ', inner) }}{{ i }}end if;
 {% endfor %}
 {% endmacro %}
 {% set names = m.states | map(attribute='name') | list | vhdl_names %}
@@ -76,8 +79,10 @@ begin
 
     decide : process (all)
         variable taken : boolean;
+        variable done : boolean;
     begin
         taken := false;
+        done := false;
         following <= current;
 {% for g in m.ports.calls %}
         next_{{ g.name }} <= '0';
@@ -91,7 +96,7 @@ begin
                     case event is
 {% for g in s.signals %}
                         when ev_{{ events[g.name] }} =>
-{{ tries(g.branches, '                            ') }}
+{{ tries(g.branches, '                            ', True) }}
 {%- endfor %}
                         when others => null;
                     end case;

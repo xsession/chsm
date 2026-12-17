@@ -6,7 +6,7 @@
 #include "i2c_master.h"
 #include "sht30_regs.h"
 //#include "sys_if.h"
-#include "signal_classes_ext_modules.h"
+#include "signal_classes_modules.h"
 
 /*
 SHT30 driver
@@ -24,7 +24,7 @@ Requirements for the SHT30 module:
 
 typedef enum sht30_signals_ten
 {
-    SIG_SHT30_READ_SAMPLE = SIGNAL_FROM_CLASS(SIG_CLASS_EXT_SHT30),
+    SIG_SHT30_READ_SAMPLE = SIGNAL_FROM_CLASS(SIG_CLASS_SHT30),
     SIG_SHT30_READ_STATUS,
     SIG_SHT30_ONLINE,
     SIG_SHT30_OFFLINE,

@@ -10,7 +10,7 @@ add_module_lib(
         INCLUDE 
                 inc
         LINK 
-                chsm::i2c_master
+                chsm::spi_master
                 signal_classes_modules
         DEFINES 
                 NDEBUG

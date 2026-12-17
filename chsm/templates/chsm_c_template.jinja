@@ -69,6 +69,8 @@ static {{data.template_params.func_return_type}} {{ state.title }}({{data.templa
                         {% else %}
                 return {{data.template_params.transition_func}}(self, {{guard.target_title}});
                         {% endif %}
+                    {% else %}
+                break;
                     {% endif %}
             }
                 {% endif %}
