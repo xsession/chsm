@@ -26,9 +26,9 @@
     X(qmc5883p) X(rcwl1601) X(scd30) X(scd40) X(scd41) X(scd43) X(seesaw_soil) X(sen54) X(sen55) X(sen66) X(sgp30) \
     X(sgp40) X(sgp41) X(sht30) X(sht40) X(sht41) X(sht45) X(shtc3) X(si1145) X(si7021) X(spa06_003) X(stcc4) \
     X(tc74a0) X(tcs3430) X(tcs3448) X(tcs34725) X(tmag5273a1) X(tmag5273a2) X(tmf8801) X(tmf8806) X(tmp006) \
-    X(tmp007) X(tmp117) X(tmp119) X(tmp468) X(tsc2046) X(tsl2561) X(tsl2585) X(tsl2591) X(vcnl4010) X(vcnl4020) \
-    X(vcnl4030) X(vcnl4040) X(vcnl4200) X(veml6075) X(veml7700) X(vl53l0x) X(vl53l1x) X(vl53l4cd) X(vl53l4cx) \
-    X(vl53l5cx) X(vl53l7cx) X(vl6180x)
+    X(tmp007) X(tmp102) X(tmp117) X(tmp119) X(tmp468) X(tsc2046) X(tsl2561) X(tsl2585) X(tsl2591) X(vcnl4010) \
+    X(vcnl4020) X(vcnl4030) X(vcnl4040) X(vcnl4200) X(veml6075) X(veml7700) X(vl53l0x) X(vl53l1x) X(vl53l4cd) \
+    X(vl53l4cx) X(vl53l5cx) X(vl53l7cx) X(vl6180x)
 #endif
 
 #define SENSOR_CHIP_DECLARE(NAME) extern const sensor_chip_tst sensor_##NAME##_st;
