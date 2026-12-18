@@ -128,3 +128,24 @@ const sensor_chip_tst sensor_bno085_st = {
                     {"acceleration_x", "g"}, {"acceleration_y", "g"}, {"acceleration_z", "g"}),
     .decode = bno08x_decode,
 };
+
+/* BNO086: the BNO085's driver under the BNO086's name. Goes at the end of src/chips/bno.c (it uses that file's BNO08X_*
+   macros and bno08x_decode). */
+const sensor_chip_tst sensor_bno086_st = {
+    .name_pc = "BNO086", .address_u8 = 0x4A, .power_up_ms_u16 = 200,
+    .job_ast = {
+        [SENSOR_IDENTIFY]  = SENSOR_STEPS(SENSOR_WRITE_WAIT(300, 5, 0, 1, 0, 1), BNO08X_SKIP4, BNO08X_SKIP4, BNO08X_SKIP4,
+                                          SENSOR_WRITE_WAIT(10, 6, 0, 2, 0, 0xF9, 0),
+                                          {.rx_len_u16 = 20, .at_u8 = 4, .mask_u8 = 0xFF, .value_u8 = 0xF8}),
+        [SENSOR_CONFIGURE] = SENSOR_STEPS(BNO08X_SKIP4, BNO08X_FEATURE(0x05), BNO08X_FEATURE(0x01), SENSOR_PAUSE(5),
+                                          BNO08X_SKIP, BNO08X_SKIP),
+        [SENSOR_MEASURE]   = SENSOR_STEPS(SENSOR_READ_ONLY(BNO08X_SLOT), SENSOR_READ_ONLY(BNO08X_SLOT), SENSOR_READ_ONLY(BNO08X_SLOT),
+                                          SENSOR_READ_ONLY(BNO08X_SLOT), SENSOR_READ_ONLY(BNO08X_SLOT), SENSOR_READ_ONLY(BNO08X_SLOT),
+                                          SENSOR_READ_ONLY(BNO08X_SLOT), SENSOR_READ_ONLY(BNO08X_SLOT)),
+    },
+    .data_size_u16 = BNO08X_SLOT * BNO08X_SLOTS,
+    SENSOR_CHANNELS({"yaw", "deg"}, {"pitch", "deg"}, {"roll", "deg"},
+                    {"quaternion_i", ""}, {"quaternion_j", ""}, {"quaternion_k", ""}, {"quaternion_real", ""},
+                    {"acceleration_x", "g"}, {"acceleration_y", "g"}, {"acceleration_z", "g"}),
+    .decode = bno08x_decode,
+};
