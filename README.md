@@ -32,6 +32,19 @@ CRF features:
 * Optional event generators for "analog" int32 values and uint8_t bitfields.
 * Unit tests (using the Unity framework).
 
+## Documentation
+
+| Page | What it teaches |
+| --- | --- |
+| [Getting started](docs/getting-started.md) | install, the first machine, check, simulate, test, generate C |
+| [The editor](docs/editor.md) | every part of the screen, the tabs and the keys |
+| [Reference](docs/reference.md) | labels, the drawing file, command line, languages, jobs, HTTP API, live lines |
+| [Troubleshooting](docs/troubleshooting.md) | the messages and their fixes |
+| [Template tutorial](docs/tutorial/index.md) | write a code template of your own |
+| [Debug sessions in VS Code](vscode-debug/README.md) | the machine beside the code with cortex-debug |
+
+Licence: MIT, see [LICENSE](LICENSE).
+
 ## Usage
 
 ```

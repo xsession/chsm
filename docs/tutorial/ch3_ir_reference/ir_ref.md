@@ -15,7 +15,7 @@ In this document, we'll dive into the internals of the **IR** (Internal Represen
 
 Feel free to skip this chapter—the IR is quite self-explanatory. You can always revisit it if something needs clarification.
 
-I recommend opening the **IR** of the [test state machine](../../crf/test/doc/chsm_test_machine4.json) and referencing it as you read this document.
+I recommend opening the **IR** of the [test state machine](../../../languages/c/c_rf/test/doc/chsm_test_machine4.json) and referencing it as you read this document.
 
 ## IR overview
 

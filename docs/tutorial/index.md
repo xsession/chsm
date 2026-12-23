@@ -1,4 +1,10 @@
-# Cgen documentation
+# Tutorial: write your own code template
+
+!!! note
+    This tutorial is for people who want CHSM to write code in a language or a style that it does not have yet.
+    To learn the tool itself, start with [Getting started](../getting-started.md). The texts below call the code
+    generator of CHSM by its older name, *Cgen*; today you run it with `chsm run` or from the tab *Code*
+    (see [Jobs](../reference.md#jobs-chsmsettingsjson)).
 
 Cgen is a straightforward state machine design GUI with language-independent code generation capabilities. Output files are created using Jinja2 templates, allowing users to define custom templates to support any programming language or specific state machine implementation.
 

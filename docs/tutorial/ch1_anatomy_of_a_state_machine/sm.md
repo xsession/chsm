@@ -6,7 +6,7 @@ If any concepts on this page seem unfamiliar, check out this Wikipedia article: 
 
 For a deeper dive into state machines, I recommend reading Miro Samek's book on the topic: [Practical UML Statecharts in C/C++, 2nd Ed](https://www.state-machine.com/psicc2)
 
-[Test machine html](../../crf/test/doc/chsm_test_machine4.html)
+[Test machine html](../../../languages/c/c_rf/test/doc/chsm_test_machine4.html)
 ![Test machine PNG](pic/chsm.png)
 
 ## Supported features
