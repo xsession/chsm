@@ -204,7 +204,8 @@ class Editor {
 			case 'new': return this.leave(() => this.load({ model: structuredClone(this.blank), name: 'machine', path: '' }));
 			case 'fit': return this.drawing.fit();
 			case 'arrange': await this.edit({ do: 'arrange' }); return this.drawing.fit();
-			case 'first': return this.edit({ do: 'add_state' });
+			// like the s key: the new state is named at once, in its row
+			case 'first': await this.edit({ do: 'add_state' }); if (document.body.dataset.view === 'drawing') return undefined; this.focus = 'linear'; return this.linear.rename();
 			case 'theme': return this.theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 			case 'panel': { const gone = document.body.classList.toggle('no-panel'); if (!narrow.matches) localStorage.setItem('chsm.panel', gone ? 'no' : 'yes'); return this.linear.render(); }
 			case 'help': return this.help();
