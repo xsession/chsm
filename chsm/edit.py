@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from . import layout
+from . import layout, sequences
 from .drawing import DrawingError
 from .layout import above, below, ends
 
@@ -104,7 +104,9 @@ def add_state(model: dict, parent: str = "__top__", title: str = "", after: str 
 
 
 def rename(model: dict, state: str, title: str) -> str:
+    old = _state(model, state)["title"]
     _state(model, state)["title"] = title.strip()
+    sequences.rename_state(model, old, title.strip())
     layout.grow(model, state)
     return state
 

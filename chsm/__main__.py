@@ -6,7 +6,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, convert, drawing, newmodule
+from . import __version__, convert, drawing, newmodule, sequences
 from .check import check
 from .project import KINDS, TARGETS, Project, generate, kind, missing, save
 from .service import ERRORS, Service
@@ -39,6 +39,10 @@ def main(argv: list[str] | None = None) -> int:
     code.add_argument("-n", "--name", help="name of the machine (default: of the file)")
     verify = commands.add_parser("check", help="report what is wrong with drawings")
     verify.add_argument("files", nargs="+", type=Path)
+    tests = commands.add_parser("test", help="run the tests that are saved in drawings")
+    tests.add_argument("files", nargs="+", type=Path)
+    tests.add_argument("--junit", type=Path, metavar="FILE", help="write the results as JUnit XML")
+    tests.add_argument("--transitions", type=int, default=0, metavar="PERCENT", help="fail when the tests take fewer of the transitions")
     turn = commands.add_parser("convert", help=".qmodel to a drawing, or a drawing to .qmodel")
     turn.add_argument("source", type=Path)
     turn.add_argument("target", type=Path)
@@ -113,6 +117,31 @@ def _check(args) -> int:
     return int(wrong)
 
 
+def _test(args) -> int:
+    results, wrong = [], False
+    for file in args.files:
+        model = _read(file)
+        result = sequences.run_all(model)
+        results.append((file.stem, result))
+        for test in result["tests"]:
+            print(f"{file}: {'passed' if test['ok'] else 'FAILED'}: {test['name']}" + (f": {test['message']}" if test["message"] else ""))
+        if not result["tests"]:
+            print(f"{file}: no tests")
+        states, arrows = result["states"], result["transitions"]
+        taken = arrows["all"] - len(arrows["missing"])
+        print(f"{file}: states {states['all'] - len(states['missing'])} of {states['all']}, transitions {taken} of {arrows['all']}")
+        for key in arrows["missing"]:
+            print(f"{file}: not taken: {sequences.label(model, key)}")
+        wrong |= bool(result["failed"]) or 100 * taken < args.transitions * arrows["all"]
+    if args.junit:
+        args.junit.parent.mkdir(parents=True, exist_ok=True)
+        args.junit.write_text(sequences.junit(results), encoding="utf-8")
+    if not any(result["tests"] for _, result in results):
+        print("chsm: there is no test in these drawings", file=sys.stderr)
+        return 1
+    return int(wrong)
+
+
 def _convert(args) -> int:
     model = _read(args.source)
     if args.target.suffix == ".qmodel":
@@ -127,7 +156,7 @@ def _new(args) -> int:
     return 0
 
 
-_COMMANDS = {"edit": _edit, "run": _run, "generate": _generate, "check": _check, "convert": _convert, "new": _new}
+_COMMANDS = {"edit": _edit, "run": _run, "generate": _generate, "check": _check, "test": _test, "convert": _convert, "new": _new}
 
 if __name__ == "__main__":
     sys.exit(main())

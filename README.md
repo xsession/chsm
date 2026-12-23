@@ -10,6 +10,7 @@ The project consists of two main parts: an editor (CHSM) to draw state machines 
 CHSM (editor) features:
 * Shows one machine in two ways, both editable: as a hierarchical drawing, and as a [linear statechart](https://www.state-machine.com/linear-statechart-notation/).
 * Checks the machine while you draw, and runs it: send events, answer guards, watch the states.
+* Keeps runs as tests in the drawing, runs them again after every change, shows on the drawing what they went through, and writes JUnit XML.
 * Follows a running system, real or emulated: the active state, the transitions as they happen, and a heat map of where it spends its time, recently or on average.
 * Generates C, C++, C#, Rust, Java, Python, TypeScript, JavaScript, Verilog and VHDL, all from Jinja templates. Every language is tested against the simulation.
 * Files are HTML: any browser shows them without the editor. QModel files (`.qmodel`) can be opened and written; draw.io files can be written.
@@ -40,6 +41,7 @@ chsm doc/lamp.html                      # the editor with a drawing
 chsm generate doc/lamp.html -t rust     # code without the editor
 chsm run inc/lamp.h                     # the jobs of .chsm/settings.json
 chsm check doc/*.html
+chsm test doc/*.html --junit out/chsm.xml   # the tests saved in the drawings
 chsm convert oven.qmodel oven.html
 chsm new my_module --kind simple        # a module in plain C: drawing, code, test; no library
 chsm new my_module --kind crf           # the same on the CRF library
@@ -58,6 +60,17 @@ A drawing says which kind of machine it is in C (*Code* in the editor: **Simple*
 | functions get | `lamp_t *self` and their parameters | `chsm_tst *self`, the event, and their parameters |
 
 The drawing, its variables and the C bodies of its functions are the same for both, so a machine can begin simple and become CRF-based later.
+
+### Tests
+
+*Simulate*, send events, then **Keep as a test**: the events, the answers of the guards, and what the machine did at each
+(state, actions, variables) are saved in the drawing. The tests run again after every change; a failing one says at which
+step the machine did something else. **Expect this from now on** takes the new behaviour as the right one.
+**Show on the drawing** colours the states and transitions that the passing tests went through, and those that they did not.
+
+`chsm test` runs them without the editor. It fails (exit code 1) when a test fails, when the drawings have no test at all,
+and with `--transitions 80` when fewer than 80 % of the transitions were taken. The tests run the simulation, not the
+compiled code; `tests/test_languages.py` compares the generated code with the simulation.
 
 `python -m chsm` does the same without installing, if Jinja is there.
 

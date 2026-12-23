@@ -31,6 +31,8 @@ class Simulator:
         self.log: list[dict[str, Any]] = []
         self.current = ""                                 # id of the leaf state
         self.last = ""                                    # id of the transition taken last
+        self.taken: set[str] = set()                      # ids of all transitions taken so far
+        self.history: list[dict[str, Any]] = []           # what was sent to it, with the answers of that moment
         self.steps = 0
         self._declare(self.data["variables"])
 
@@ -100,6 +102,7 @@ class Simulator:
         self._act(guard["funcs"])
         if not guard["target"]:
             self.last = guard.get("transition", "") or self.last          # one that leads back to its own state
+            self.taken.add(guard.get("transition", ""))
             return False
         title = guard["target_title"]
         if guard.get("target_type") == "call":
@@ -112,6 +115,7 @@ class Simulator:
         if title not in self.titles:
             raise SimulationError(f"{title} has no initial state inside")
         self.current, self.last = self.titles[title], guard.get("transition", "")
+        self.taken.add(self.last)
         self.log.append({"kind": "state", "name": title, "transition": self.last})
         return True
 
@@ -138,6 +142,7 @@ class Simulator:
 
     def start(self) -> None:
         self.steps = 0
+        self.history = [{"signal": "", "answers": dict(self.answers)}]
         begin = self.data["states"]["__top__"]["sys_signals"]["init"]
         self._go({**begin, "target": True, "target_type": ""})
 
@@ -146,6 +151,7 @@ class Simulator:
         if not self.current:
             raise SimulationError("the machine has not been started")
         self.steps, self.last = 0, ""
+        self.history.append({"signal": signal, "answers": dict(self.answers)})
         self.log.append({"kind": "signal", "name": signal})
         state = self.data["states"][self.current]
         known = state["signals"].get(signal)
@@ -175,6 +181,7 @@ class Simulator:
             raise SimulationError("this transition cannot be taken from " + (self.data["states"][self.current]["title"] if self.current else "here"))
         state = self.data["states"][self.current]
         self.steps, self.last = 0, ""
+        self.history.append({"signal": signal, "answers": dict(self.answers), "transition": transition})
         self.log.append({"kind": "signal", "name": signal or "-", "forced": True})
         guards = state["signals"][signal]["guards"] if signal else state["guards"]
         self._go(next(g for g in guards.values() if g.get("transition") == transition))

@@ -34,6 +34,12 @@ export class Overlay {
 		this.paint();
 	}
 
+	/** What tests went through (sequences.run_all); null: nothing. */
+	cover(result) {
+		this.covered = result && { states: new Set(result.states.missing), transitions: new Set(result.transitions.missing) };
+		this.paint();
+	}
+
 	get heat() { return this.trail && this.mode !== 'off' ? this.trail.heat(this.mode === 'recent' ? this.window : Infinity) : null; }
 
 	paint() {
@@ -43,12 +49,24 @@ export class Overlay {
 		bar.querySelector('select').hidden = this.mode !== 'recent';
 		bar.querySelector('.scale').hidden = !heat;
 		const ids = heat && new Map(Object.entries(data.states).filter(([, s]) => s.type === 'normal').map(([id, s]) => [s.title, id]));
+		const covered = !trail && this.covered;
 		const of_state = new Map(), most = { share: 0, count: 0 };
 		for (const [name, s] of heat?.states || []) if (ids.has(name)) { of_state.set(ids.get(name), { ...s }); most.share = Math.max(most.share, s.share); }
 		for (const n of heat?.transitions.values() || []) most.count = Math.max(most.count, n);
 		if (heat) bar.querySelector('.most').textContent = most.share ? percent(most.share) : '';
 		this.on_drawing(of_state, heat, most);
 		this.on_outline(of_state, heat, most);
+		const { gui } = editor.drawing, { linear } = editor, tested = (missing) => (missing ? 'untested' : 'tested');
+		for (const [id, part] of Object.entries(gui.states)) {
+			part.obj.classList.toggle('tested', !!covered && data.states[id]?.type === 'normal' && !covered.states.has(id));
+			part.obj.classList.toggle('untested', !!covered && covered.states.has(id));
+		}
+		if (!covered) return;
+		const counted = (id) => data.states[data.connectors[data.transitions[id]?.start]?.parent]?.type === 'normal';
+		for (const [id, part] of Object.entries(gui.paths)) if (counted(id)) this.under.append(make('path', { d: part.line.getAttribute('d'), class: `cover ${tested(covered.transitions.has(id))}` }));
+		if (!linear.plan || !linear.under) return;
+		for (const row of linear.plan.rows.filter((r) => r.kind === 'state')) linear.under.append(make('rect', { class: `cover-row ${tested(covered.states.has(row.state))}`, x: row.x, y: row.y - 11, width: +linear.svg.getAttribute('width') - row.x, height: 20 }));
+		for (const link of linear.plan.links) for (const row of link.rows) if (counted(row.transition)) linear.under.append(make('path', { class: `cover ${tested(covered.transitions.has(row.transition))}`, d: `M${row.end + 6} ${row.y}H${link.x}V${link.rail}` }));
 	}
 
 	on_drawing(of_state, heat, most) {

@@ -185,19 +185,24 @@ export class Panels {
 		this.show('run');
 	}
 
-	run_tab() {
+	async run_tab() {
 		const { run, editor } = this, go = (f) => () => editor.guard(f), box = $('tab-run');
 		if (!run) {
+			const text = editor.text(), result = await call('test', { model: editor.model.data });
+			if (this.run || this.tab !== 'run' || editor.text() !== text) return;                 // something else has begun meanwhile
+			editor.overlay.cover(this.covered && result.tests.length ? result : null);
 			box.replaceChildren(h('p', {}, 'Runs the machine in the same order as the generated code. Functions with C in the drawing run it; the others are only listed.'),
-				h('div.line', {}, h('button.primary', { onclick: go(() => this.begin()) }, 'Start')));
+				h('div.line', {}, h('button.primary', { onclick: go(() => this.begin()) }, 'Start')), ...this.tests(result));
 			return;
 		}
+		editor.overlay.cover(null);
 		const titles = [...run.active].reverse().map((id) => editor.model.data.states[id]?.title || id);
 		const log = h('ol.log', {}, run.log.map((e) => h(`li.${e.kind}${e.answer === false ? '.no' : ''}`, {}, {
 			signal: () => `▸ ${e.name}`, state: () => `→ ${e.name}`, call: () => `${e.name}(${e.parameters})`, guard: () => `${e.name}(${e.parameters}) ${e.answer ? 'yes' : 'no'}`,
 		}[e.kind]())));
 		const variables = Object.entries(run.variables);
-		box.replaceChildren(...[h('div.line', {}, h('button', { onclick: go(() => this.begin()) }, 'Start again'), h('button', { onclick: () => this.stop() }, 'Stop')),
+		box.replaceChildren(...[h('div.line', {}, h('button', { onclick: go(() => this.begin()) }, 'Start again'), h('button', { onclick: () => this.stop() }, 'Stop'),
+				!this.playing && h('button', { title: 'Keeps these events, and what the machine did at each, in the drawing. They are run again after every change', onclick: () => this.naming(box) }, 'Keep as a test')),
 			h('div.path', {}, titles.map((t) => h('span', {}, t))),
 			h('p', {}, 'Click on a transition to take it, whatever its guard says. The ones that can be taken now stand out.'), h('h3', {}, 'Send an event'), h('div.signals', {}, run.signals.map((s) => h(`button${run.enabled.includes(s) ? '' : '.off'}`,
 				{ onclick: go(() => this.send(s)), title: run.enabled.includes(s) ? '' : 'not handled in this state' }, s))),
@@ -206,6 +211,65 @@ export class Panels {
 			variables.length && h('h3', {}, 'Variables'), variables.length && h('table', {}, variables.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, String(v))))),
 			h('h3', {}, 'What happened'), log].filter(Boolean));
 		log.scrollTop = log.scrollHeight;
+	}
+
+	// saved tests ----------------------------------------------------------------------------------------
+	/** Asks for the name of the run that becomes a test. */
+	naming(box) {
+		const { editor } = this, all = editor.model.data.tests ??= [], input = h('input', { value: `Test ${all.length + 1}`, 'aria-label': 'Name of the test' });
+		const keep = () => editor.guard(async () => {
+			const { test } = await call('record', { id: this.run.id, name: input.value }), tests = editor.model.data.tests ??= [], old = tests.findIndex((t) => t.name === test.name);
+			if (old >= 0 && !confirm(`There is a test ${test.name} already. Replace it?`)) return;
+			if (old >= 0) tests[old] = test; else tests.push(test);
+			editor.changed();
+			this.stop();
+			editor.say(`${test.name} is kept in the drawing; save it to keep the file`);
+		});
+		input.addEventListener('keydown', (e) => { if (e.key === 'Enter') keep(); if (e.key === 'Escape') this.show('run'); });
+		box.firstElementChild.replaceWith(h('div.line', {}, input, h('button.primary', { onclick: keep }, 'Keep'), h('button', { onclick: () => this.show('run') }, 'Cancel')));
+		input.select();
+	}
+
+	tests(result) {
+		const { editor } = this, { data } = editor.model, all = data.tests || [];
+		if (!all.length) return [h('h3', {}, 'Tests'), h('p', {}, 'None yet. Start, send the events, then Keep as a test: they are run again after every change of the drawing.')];
+		const taken = (part) => `${part.all - part.missing.length} of ${part.all}`;
+		const change = (f) => () => { f(); editor.changed(); };
+		return [h('h3', {}, result.failed ? `Tests: ${result.failed} of ${all.length} fail` : `Tests: ${all.length === 1 ? 'it passes' : `all ${all.length} pass`}`),
+			...all.map((test, i) => {
+				const { ok, message, step } = result.tests[i];
+				return h(`details.test.${ok ? 'good' : 'bad'}`, { open: !ok || this.open.has(`test ${i}`), ontoggle: (e) => (e.target.open ? this.open.add(`test ${i}`) : this.open.delete(`test ${i}`)) },
+					h('summary', {}, test.name, ' ', h('small', {}, ok ? 'passes' : 'fails')),
+					h('div', {}, !ok && h('p.wrong', {}, message),
+						h('ol.log', {}, test.steps.map((s, n) => h(`li${n === step ? '.failed' : ''}`, {}, `${s.send ? `▸ ${s.send}` : 'start'}${s.yes?.length ? `  [${s.yes.join(', ')}]` : ''} → ${s.state}`))),
+						h('label.switch', {}, h('input', { type: 'checkbox', checked: test.compare !== 'state', onchange: (e) => change(() => { test.compare = e.target.checked ? 'all' : 'state'; })() }), 'Compare actions and variables too'),
+						h('div.line', {}, h('button', { title: 'Runs it step by step in the drawing', onclick: () => editor.guard(() => this.play(test)) }, 'Play'),
+							!ok && h('button', { title: 'What the machine does now is right: the test expects it from now on', onclick: () => editor.guard(async () => {
+								const now = await call('expect', { model: data, test });
+								data.tests[i] = now.test;
+								editor.changed();
+							}) }, 'Expect this from now on'),
+							h('button', { onclick: change(() => data.tests.splice(i, 1)) }, 'Delete'))));
+			}),
+			h('p', {}, `The passing tests were in ${taken(result.states)} states and took ${taken(result.transitions)} transitions. Internal events are not counted.`),
+			h('label.switch', {}, h('input', { type: 'checkbox', checked: !!this.covered, onchange: (e) => { this.covered = e.target.checked; editor.overlay.cover(this.covered ? result : null); } }), 'Show on the drawing: green was tested, dashed red was not')];
+	}
+
+	async play(test) {
+		const before = this.answers;
+		this.playing = true;
+		try {
+			for (const [n, step] of test.steps.entries()) {
+				if (n && !this.run) break;                                // stopped
+				this.answers = Object.fromEntries((step.yes || []).map((g) => [g, true]));
+				if (n) await this.send(step.send); else await this.begin();
+				await new Promise((done) => { setTimeout(done, 600); });
+			}
+		} finally {
+			this.playing = false;
+			this.answers = before;
+			if (this.run) await this.show('run');
+		}
 	}
 
 	// code -----------------------------------------------------------------------------------------------

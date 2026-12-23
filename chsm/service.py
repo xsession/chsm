@@ -13,7 +13,7 @@ from typing import Any, Iterable, Iterator
 
 import jinja2
 
-from . import __version__, cexpr, convert, drawing, edit, newmodule, qmodel
+from . import __version__, cexpr, convert, drawing, edit, newmodule, qmodel, sequences
 from .check import check
 from .hsm import ParserException, StateMachineException
 from .live import SOURCES, Debugger, Serial, Source, moves
@@ -166,6 +166,19 @@ class Service:
         simulator.answers.update(answers or {})
         simulator.fire(transition)
         return {"id": id, **simulator.view()}
+
+    # saved test sequences --------------------------------------------------------------------------------------
+    def do_record(self, id: str, name: str) -> dict:                                                 # noqa: A002
+        simulator = self._simulations.get(id)
+        if simulator is None:
+            raise ServiceError("this simulation has ended; start it again")
+        return {"test": sequences.record(simulator, name)}
+
+    def do_expect(self, model: dict, test: dict) -> dict:
+        return {"test": sequences.expect(model, test)}
+
+    def do_test(self, model: dict) -> dict:
+        return sequences.run_all(model)
 
     # a running system --------------------------------------------------------------------------------------------
     def events(self) -> Iterator[list[dict]]:

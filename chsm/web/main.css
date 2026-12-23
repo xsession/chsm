@@ -146,6 +146,21 @@ kbd { font: 11px var(--mono); border: 1px solid var(--border); border-bottom-wid
 #heat .segments button { padding: 0 9px; }
 .scale { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .scale i { width: 70px; height: 10px; border-radius: 3px; border: 1px solid var(--border); background: linear-gradient(90deg in oklab, var(--surface), color-mix(in oklab, var(--heat) 62%, var(--surface))); }
+/* what the saved tests went through */
+.cover { fill: none; stroke: var(--ok); opacity: .55; }
+.cover.untested { stroke: var(--error); opacity: .8; }
+#paper .cover { stroke-width: .9; }
+#paper .cover.untested { stroke-dasharray: 1 .8; }
+.linear .cover { stroke-width: 10; }
+.linear .cover.untested { stroke-dasharray: 6 5; }
+.cover-row { fill: color-mix(in oklab, var(--ok) 26%, var(--surface)); rx: 4; }
+.cover-row.untested { fill: color-mix(in oklab, var(--error) 20%, var(--surface)); }
+#paper .tested .state_body { fill: color-mix(in oklab, var(--ok) 22%, var(--surface)); }
+#paper .untested .state_body { fill: color-mix(in oklab, var(--error) 16%, var(--surface)); stroke-dasharray: 1 .6; }
+.test summary::before { content: '✓'; display: inline-block; width: 1.4em; color: var(--ok); font-weight: 700; }
+.test.bad summary::before { content: '✕'; color: var(--error); }
+.body .wrong { color: var(--error); }
+.log .failed { background: color-mix(in srgb, var(--error) 18%, transparent); }
 .now { display: flex; flex-direction: column; gap: 10px; }
 .state-of::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--warn); }
 .state-of.ok::before { background: var(--ok); }
