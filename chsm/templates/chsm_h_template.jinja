@@ -40,9 +40,20 @@ void {{func}} ({{data.template_params.func_params}});
 typedef enum {{data.template_params.state_id_type}}
 {
 {% for state_id, state in data.states.items() | sort(attribute='title') if state.type == 'normal' %}
-    {{ state.title.upper() }} = {{ state.num }},
+    {{ data.template_params.state_id_prefix }}{{ state.title.upper() }} = {{ state.num }},
 {% endfor %}
 } {{data.template_params.state_id_type}};
+{% if data.template_params.ctor and data.choosers %}
+
+/* The states, for the functions that choose one */
+{% for state in data.states.values() | sort(attribute='title') if state.type == 'normal' %}
+{{data.template_params.func_return_type}} {{ state.title }}({{data.template_params.func_params}});
+#define {{ data.template_params.NAME }}_STATE_{{ state.title.upper() }} {{ state.title }}
+{% endfor %}
+{% for func in data.choosers %}
+chsm_state_tpft {{func}}({{data.template_params.func_params}}{% for a in data.arguments.get(func, []) %}, {{ a }}{% endfor %});
+{% endfor %}
+{% endif %}
 
 /*
 Signals:

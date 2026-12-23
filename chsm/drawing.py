@@ -23,11 +23,11 @@ def empty() -> dict:
 
 def complete(model: dict) -> dict:
     """Adds what older files do not have. ``code`` and ``variables`` are optional: bodies of functions in C, and
-    the variables they use; the simulation runs them and the generator writes them."""
+    the variables they use; the simulation runs them and the generator writes them. ``kind``: simple, crf or not said."""
     if not isinstance(model, dict) or "__top__" not in model.get("states", {}):
         raise DrawingError("this is not a drawing of CHSM: it has no states")
     for key, value in (("connectors", {}), ("transitions", {}), ("notes", {}), ("view", {"translate": [10, 10], "scale": 10}),
-                       ("code", {}), ("variables", "")):
+                       ("code", {}), ("variables", ""), ("kind", "")):
         model.setdefault(key, value)
     return model
 

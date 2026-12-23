@@ -244,3 +244,6 @@ dialog td:last-child { text-align: left; font-family: var(--sans); }
 	input, select, textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+.kind { display: grid; gap: 6px; }
+.kind .segments { justify-self: start; }
+.kind .segments button { padding: 0 12px; }

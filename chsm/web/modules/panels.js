@@ -22,7 +22,7 @@ export class Panels {
 	constructor(editor, start) {
 		this.editor = editor;
 		this.start = start;
-		this.target = localStorage.getItem('chsm.target') || 'c';
+		this.language = (localStorage.getItem('chsm.target') || 'c').replace(/^crf$/, 'c');   // C is one language with two kinds of machine
 		this.run = null;
 		this.live = { status: null, source: '', machine: '', machines: new Set(), vars: {}, log: [], strange: new Set() };
 		this.answers = {};
@@ -211,13 +211,18 @@ export class Panels {
 	// code -----------------------------------------------------------------------------------------------
 	async code() {
 		const { editor, start } = this, box = $('tab-code');
-		const choice = h('select', { 'aria-label': 'Language', onchange: () => { this.target = choice.value; localStorage.setItem('chsm.target', this.target); this.file = ''; editor.guard(() => this.code()); } },
-			Object.entries({ ...start.targets, qmodel: 'QModel (QP, QM)' }).map(([k, t]) => h('option', { value: k, selected: k === this.target }, t)));
-		choice.value = this.target;
+		const { crf, ...languages } = { ...start.targets, c: 'C', qmodel: 'QModel (QP, QM)' };
+		const choice = h('select', { 'aria-label': 'Language', onchange: () => { this.language = choice.value; localStorage.setItem('chsm.target', this.language); this.file = ''; editor.guard(() => this.code()); } },
+			Object.entries(languages).map(([k, t]) => h('option', { value: k, selected: k === this.language }, t)));
+		choice.value = this.language;
+		const kind = editor.model.data.kind || editor.kind || 'simple', target = this.language === 'c' ? start.kinds[kind].target : this.language;
+		const kinds = this.language === 'c' && h('div.kind', {}, h('div.segments', { role: 'radiogroup', 'aria-label': 'Kind of machine' }, Object.entries(start.kinds).map(([k, { title }]) =>
+			h('button', { role: 'radio', 'aria-checked': String(k === kind), onclick: () => { if (k !== kind) { editor.model.data.kind = k; this.file = ''; editor.changed(); } } }, title))),
+			h('p', {}, start.kinds[kind].help));
 		const turn = this.turn = (this.turn || 0) + 1;
 		let files = {}, problem = '';
 		try {
-			({ files } = await call('generate', { model: editor.model.data, name: editor.name, target: this.target }));
+			({ files } = await call('generate', { model: editor.model.data, name: editor.name, target }));
 		} catch (error) {
 			if (!(error instanceof HostError)) throw error;
 			problem = error.message;
@@ -227,12 +232,13 @@ export class Panels {
 		const where = h('input', { value: this.folder ?? (editor.path ? editor.path.replace(/[^/\\]*$/, '') : ''), 'aria-label': 'Folder', placeholder: 'folder' });
 		const write = async () => {
 			this.folder = where.value;
-			const { written } = await call('write', { model: editor.model.data, name: editor.name, target: this.target, folder: where.value });
-			editor.say(`Written:\n${written.join('\n')}`);
+			const { written, missing } = await call('write', { model: editor.model.data, name: editor.name, target, folder: where.value });
+			const yours = Object.entries(missing).map(([file, names]) => `${file} is yours and has no ${names.join(', ')} yet`);
+			editor.say([`Written:`, ...written, ...yours].join('\n'), yours.length > 0);
 		};
 		const jobs = async () => { await editor.save(); editor.say(`Written:\n${(await call('run', { model: editor.model.data, path: editor.path })).written.join('\n')}`); };
 		const old = box.querySelector('.code')?.scrollTop;
-		box.replaceChildren(...[h('div.line', {}, choice), editor.jobs.length && h('div.line', {}, h('button.primary', { onclick: () => editor.guard(jobs) }, `Run the jobs of the project (${editor.jobs.length})`)),
+		box.replaceChildren(...[h('div.line', {}, choice), kinds, editor.jobs.length && h('div.line', {}, h('button.primary', { onclick: () => editor.guard(jobs) }, `Run the jobs of the project (${editor.jobs.length})`)),
 			problem ? h('p', {}, problem) : h('div.chips', {}, names.map((n) => h('button', { 'aria-pressed': n === name, onclick: () => { this.file = n; this.code(); } }, n))),
 			!problem && h('pre.code', { tabindex: 0 }, files[name]),
 			!problem && h('div.line', {}, where, h('button', { onclick: () => editor.guard(write) }, 'Write the files'),

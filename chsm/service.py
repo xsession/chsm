@@ -17,7 +17,7 @@ from . import __version__, cexpr, convert, drawing, edit, newmodule, qmodel
 from .check import check
 from .hsm import ParserException, StateMachineException
 from .live import SOURCES, Debugger, Serial, Source, moves
-from .project import TARGETS, Project, ProjectError, generate, identifier, machine, save
+from .project import KINDS, TARGETS, Project, ProjectError, generate, identifier, kind, machine, missing, save
 from .simulate import SimulationError, Simulator
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -78,7 +78,7 @@ class Service:
             raise ServiceError(f"{name}: {type(error).__name__}: {error}") from error
 
     def do_start(self) -> dict:
-        return {"version": __version__, "targets": {k: t.title for k, t in TARGETS.items()}, "roots": [str(r) for r in self.roots],
+        return {"version": __version__, "targets": {k: t.title for k, t in TARGETS.items()}, "kinds": KINDS, "roots": [str(r) for r in self.roots],
                 "opened": str(self.opened) if self.opened else "", "model": drawing.empty(), "module": newmodule.fields()}
 
     def do_list(self, path: str = "") -> dict:
@@ -100,9 +100,10 @@ class Service:
         file, warnings = self._path(path), []
         if file.suffix == ".qmodel":
             model, warnings = convert.from_qmodel(file.read_text(encoding="utf-8"))
-            return {"model": model, "name": file.stem, "path": str(file.with_suffix(".html")), "jobs": [], "warnings": warnings, "new": True}
+            return {"model": model, "name": file.stem, "path": str(file.with_suffix(".html")), "jobs": [], "kind": kind(model), "warnings": warnings, "new": True}
         project = Project(file)
-        return {"model": drawing.read(file) if file.suffix == ".html" else project.model(), "name": project.name, "path": str(project.drawing),
+        model = drawing.read(file) if file.suffix == ".html" else project.model()
+        return {"model": model, "name": project.name, "path": str(project.drawing), "kind": kind(model, project.jobs),
                 "jobs": [j.get("title") or j["output"] for j in project.jobs], "warnings": warnings}
 
     def do_save(self, path: str, model: dict, svg: str = "", new: bool = False) -> dict:
@@ -132,8 +133,9 @@ class Service:
         return {"files": generate(model, name, target)}
 
     def do_write(self, model: dict, name: str, target: str, folder: str) -> dict:
-        written = save(generate(model, name, target), self._path(folder), target, name)
-        return {"written": [str(p) for p in written]}
+        files = generate(model, name, target)
+        written = save(files, self._path(folder), target, name)
+        return {"written": [str(p) for p in written], "missing": missing(model, files, self._path(folder), target, name)}
 
     def do_run(self, model: dict, path: str) -> dict:
         """The jobs of the project; they read the drawing as the editor has it."""

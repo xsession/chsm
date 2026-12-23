@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__, convert, drawing, newmodule
 from .check import check
-from .project import TARGETS, Project, generate, save
+from .project import KINDS, TARGETS, Project, generate, kind, missing, save
 from .service import ERRORS, Service
 
 
@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("files", nargs="+", type=Path)
     code = commands.add_parser("generate", help="code without any setup")
     code.add_argument("file", type=Path)
-    code.add_argument("-t", "--target", default="c", choices=[*TARGETS, "qmodel"])
+    code.add_argument("-t", "--target", choices=[*TARGETS, "qmodel"], help="default: C of the kind that the drawing is, c (simple) or crf")
     code.add_argument("-o", "--output", type=Path, help="folder (default: beside the drawing)")
     code.add_argument("-n", "--name", help="name of the machine (default: of the file)")
     verify = commands.add_parser("check", help="report what is wrong with drawings")
@@ -42,8 +42,10 @@ def main(argv: list[str] | None = None) -> int:
     turn = commands.add_parser("convert", help=".qmodel to a drawing, or a drawing to .qmodel")
     turn.add_argument("source", type=Path)
     turn.add_argument("target", type=Path)
-    new = commands.add_parser("new", help="a new CRF module from the template")
+    new = commands.add_parser("new", help="a new module with a drawing and a test")
     new.add_argument("name")
+    new.add_argument("-k", "--kind", default="driver", choices=newmodule.KINDS, help="simple: plain C, no library; crf: a CRF-based machine; "
+                     "driver (the default): a CRF module for a sensor on I2C, for languages/c/modules")
     new.add_argument("folder", nargs="?", type=Path, default=Path("."))
     arguments = list(sys.argv[1:] if argv is None else argv)
     if not arguments or (arguments[0] not in commands.choices and not arguments[0].startswith("-")):
@@ -87,14 +89,18 @@ def _run(args) -> int:
 def _generate(args) -> int:
     name, folder = args.name or args.file.stem, args.output or args.file.parent
     model = _read(args.file)
-    if args.target == "qmodel":
+    target = args.target or KINDS[kind(model, Project(args.file).jobs)]["target"]
+    if target == "qmodel":
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.qmodel"
         path.write_text(convert.to_qmodel(model, name), encoding="utf-8")
         print(path)
         return 0
-    for path in save(generate(model, name, args.target), folder, args.target, name):
+    files = generate(model, name, target)
+    for path in save(files, folder, target, name):
         print(path)
+    for file, names in missing(model, files, folder, target, name).items():
+        print(f"{file} is yours and has no {', '.join(names)} yet", file=sys.stderr)
     return 0
 
 
@@ -117,7 +123,7 @@ def _convert(args) -> int:
 
 
 def _new(args) -> int:
-    print(newmodule.create(args.folder, args.name))
+    print(newmodule.create(args.folder, args.name, args.kind))
     return 0
 
 

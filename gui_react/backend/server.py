@@ -38,7 +38,7 @@ else:
     sys.path.insert(0, str(BACKEND_DIR.parent.parent))      # the chsm package of this repository
 
 from chsm import drawing, newmodule                          # noqa: E402
-from chsm.project import Project, generate, save             # noqa: E402
+from chsm.project import KINDS, Project, generate, kind, save             # noqa: E402
 
 # ── Logging ────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -314,7 +314,8 @@ async def api_codegen(req: CodeGenRequest):
         path = Path(req.h_filepath)
         project = Project(path)
         # the jobs of the project; without any: plain C beside the file
-        written = project.run(req.model) if project.jobs else save(generate(req.model, path.stem), path.parent, "c", path.stem)
+        target = KINDS[kind(req.model)]["target"]
+        written = project.run(req.model) if project.jobs else save(generate(req.model, path.stem, target), path.parent, target, path.stem)
         names = {w.suffix: str(w) for w in reversed(written)}
         log.info("Code generated: %s", ", ".join(w.name for w in written))
         return {"ok": True, "files": [str(w) for w in written], "c_file": names.get(".c", ""), "h_file": names.get(".h", "")}

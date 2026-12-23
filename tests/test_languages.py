@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from machines import anything, build
@@ -84,6 +85,34 @@ def c(model, name, folder):
     save(files, folder, [f"{name}.c", f"{name}.h", f"{name}_config.h"])
     (folder / "main.c").write_text("\n".join(body))
     run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-o", "run", "main.c", f"{name}.c"], folder)
+    return run(["./run"], folder)
+
+
+CRF = Path(__file__).resolve().parent.parent / "languages" / "c" / "c_rf"
+
+
+def crf(model, name, folder):
+    """The same machine on the CRF library, its events out of the queue. The states are static: main.c has them inside."""
+    files, m, signals = generate(model, name, "crf"), flat(machine(model), "cpp"), events(model, name)
+    body = [f'#include <stdio.h>\n#include "{name}.c"\ncrf_tst crf;\nstatic int step_;']
+    declared = set(re.findall(r"^(void|bool) (\w+) ?\((chsm_tst \*self.*)\);", files[f"{name}.h"] + files[f"{name}_functions.h"], re.M))
+    assert {f for _, f, _ in declared} == {f["name"] for f in [*m["functions"], *m["guards"]]}
+    for kind, function, rest in sorted(declared):
+        wanted = rest.split(", ")[2:]
+        form = ",".join("%s" if "char" in a else "%d" for a in wanted)
+        values = "".join(f", {re.split(r'[ *]', a)[-1]}" for a in wanted)
+        answer = f"return (step_ * 7 + {answers(model).index(function)} * 3) % 5 < 2;" if kind == "bool" else ""
+        body.append(f'{kind} {function}({rest}) {{ (void)self; (void)e_pst; printf("{function}({form}) "{values}); {answer} }}')
+    names = "".join(f'if (chsm_get_state(&m.super) == {s["name"]}) puts("{s["name"]}");' for s in m["states"])
+    ctor = files[f"{name}_functions.c"].split(f"void {name}_ctor")[1].split("\n}\n")[0]
+    body.append(f"void {name}_ctor{ctor}\n}}\nstatic {name}_tst m; static chsm_tst *all[] = {{&m.super, NULL}}; static void say(void) {{ {names} }}"
+                f" int main(void) {{ static const cevent_tst e[] = {{{', '.join('{.sig = ' + s + '}' for s in signals)}}}; {name}_ctor(&m); crf_init(&crf, all, NULL, 0); chsm_init(&m.super); say();"
+                f" for (int i = 0; i < {EVENTS}; i++) {{ step_++; CRF_POST(&e[i], &m); while (CRF_STEP()) {{}} say(); }} return m.count != 3; }}")
+    save(files, folder)
+    (folder / "main.c").write_text("\n".join(body))
+    strict = ["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", f"-I{CRF / 'inc'}"]
+    run([*strict, "-c", f"{name}_functions.c"], folder)               # what the user begins with
+    run([*strict, "-o", "run", "main.c", *(str(CRF / "src" / f"{f}.c") for f in ("chsm", "cpool", "cqueue", "crf"))], folder)
     return run(["./run"], folder)
 
 
@@ -249,7 +278,7 @@ end architecture;
     return run(["ghdl", "-r", "--std=08", "tb"], folder)
 
 
-TOOLS = {c: "gcc", cpp: "g++", python: "python3", javascript: "node", typescript: "node", java: "javac", csharp: "dotnet", rust: "rustc", verilog: "iverilog", vhdl: "ghdl"}
+TOOLS = {c: "gcc", crf: "gcc", cpp: "g++", python: "python3", javascript: "node", typescript: "node", java: "javac", csharp: "dotnet", rust: "rustc", verilog: "iverilog", vhdl: "ghdl"}
 
 
 @pytest.mark.parametrize("name", MODELS)

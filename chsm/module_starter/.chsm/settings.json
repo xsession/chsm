@@ -1,0 +1,13 @@
+{
+    "{{cookiecutter.module_name}}.h": {
+        "drawing": "../doc/{{cookiecutter.module_name}}.html",
+        "jobs": [
+            {
+                "title": "C code",
+                "target": "{{ 'crf' if cookiecutter.kind == 'crf' else 'c' }}",
+                "output": "../src",
+                "headers": "../inc"
+            }
+        ]
+    }
+}

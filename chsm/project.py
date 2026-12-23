@@ -36,12 +36,14 @@ class Target:
 
 
 TARGETS = {
-    "c": Target("C, nothing else needed", {"{name}.h": "plain_h.jinja", "{name}.c": "plain_c.jinja", "{name}_functions.c": "plain_functions.jinja",
+    "c": Target("C, simple machine (no library)", {"{name}.h": "plain_h.jinja", "{name}.c": "plain_c.jinja", "{name}_functions.c": "plain_functions.jinja",
                                             "{name}_config.h": "config_h.jinja"}, keep=("{name}_functions.c", "{name}_config.h"), language="cpp"),
-    "crf": Target("C with CRF (queues, pools)", {"{name}_functions.h": "chsm_h_template.jinja", "{name}.c": "chsm_c_template.jinja"}, {
+    "crf": Target("C, CRF-based machine (queues, pools)", {"{name}.h": "crf_h.jinja", "{name}_functions.h": "chsm_h_template.jinja", "{name}.c": "chsm_c_template.jinja",
+                                                           "{name}_functions.c": "crf_functions.jinja", "{name}_config.h": "config_h.jinja"}, {
         "init_signal": "C_SIG_INIT", "signal_prefix": "", "switch_variable": "e_pst->sig", "func_params": "chsm_tst *self, const cevent_tst *e_pst",
         "func_args": "self, e_pst", "func_return_type": "chsm_result_ten", "guard_return_type": "bool", "transition_func": "chsm_transition",
-        "ignore_func": "chsm_ignored", "top_func": "{name}_top", "state_id_type": "{name}_state_id_ten", "include_guard": "{NAME}_FUNCTIONS_H"}),
+        "ignore_func": "chsm_ignored", "top_func": "{name}_top", "state_id_type": "{name}_state_id_ten", "include_guard": "{NAME}_FUNCTIONS_H"},
+                  keep=("{name}.h", "{name}_functions.c", "{name}_config.h"), language="cpp"),
     "cpp": Target("C++", {"{name}.hpp": "cpp_h.jinja", "{name}.cpp": "cpp.jinja", "{name}_config.h": "config_h.jinja"},
                   keep=("{name}_config.h",), language="cpp"),
     "csharp": Target("C#", {"{Name}.cs": "csharp.jinja"}, {"namespace": ""}, language="csharp"),
@@ -55,11 +57,26 @@ TARGETS = {
     "drawio": Target("draw.io", {"{name}.drawio": "drawio.jinja"}, {"title": "{name}", "scale": 10}),
 }
 
+# The two kinds of machine in C. The drawing says which one it is ("kind"); the other languages do not care.
+KINDS = {
+    "simple": {"target": "c", "title": "Simple", "help": "Plain C that needs no library: you call lamp_dispatch(&lamp, LAMP_SWITCH) and it is done when that returns."},
+    "crf": {"target": "crf", "title": "CRF-based", "help": "An active object of the CRF library: events with data wait in its queue, can be deferred and recalled, and may come from interrupts."},
+}
+
+
+def kind(model: dict, jobs=()) -> str:
+    """What the drawing says; of older ones: what their jobs make of them, and whether they call functions of CRF."""
+    if model.get("kind") in KINDS:
+        return model["kind"]
+    crf = any(j.get("target") == "crf" or j.get("template") == TARGETS["crf"].files["{name}.c"] for j in jobs)
+    text = [line for s in model["states"].values() for line in s.get("text", ())] + [t["label"] for t in model["transitions"].values()]
+    return "crf" if crf or re.search(r"\bchsm_(defer|recall)\s*\(", "\n".join(text)) else "simple"
+
 
 def _environment(*folders: Path, language: str = "") -> jinja2.Environment:
     env = jinja2.Environment(loader=jinja2.FileSystemLoader([str(f) for f in (HERE / "templates", *folders)]),
                              trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
-    env.filters.update(call=_call, word=LANGUAGES[language].word if language else str, bits=lambda n: max(1, int(n).bit_length()),
+    env.filters.update(call=_call, reached=_reached, word=LANGUAGES[language].word if language else str, bits=lambda n: max(1, int(n).bit_length()),
                        binary=lambda n, width: f"{n:0{width}b}", vhdl_names=lambda names: _ports(names, LANGUAGES["vhdl"]), rust_cast=_rust_cast)
     return env
 
@@ -68,6 +85,14 @@ def _call(function, first: str = "") -> str:
     """(name, parameters) as a C call; ``first`` comes before the parameters."""
     name, parameters = function
     return f"{name}({', '.join(a for a in (first, parameters) if a)})"
+
+
+def _reached(guards: dict):
+    """The branches of a signal up to the first transition without a guard: what comes after it never runs."""
+    for name, guard in guards.items():
+        yield name, guard
+        if not name and guard["target"]:
+            return
 
 
 def _rust_cast(value: str, type_: str) -> str:
@@ -162,6 +187,8 @@ def generate(model: dict, name: str, target: str = "c", parameters: dict | None 
     # an action of the machine may have the name that a generated function would get (lamp_init)
     used = {*data["functions"], *data["guards"], *data["choosers"]}
     taken = any(f"{name}_{part}" in used for part in ("init", "dispatch", "trace", "command", "state_name", "signal_name", "handle"))
+    if target == "crf":
+        _crf(values, data, name, used)
     values.update(words, api=f"{name}_machine" if taken else name, **(parameters or {}))
     if wanted.language:
         data["machine"] = flat(data, wanted.language)
@@ -170,18 +197,54 @@ def generate(model: dict, name: str, target: str = "c", parameters: dict | None 
         if target == "crf" and file.endswith(".c"):
             values = {**values, "include_list": ["chsm.h", "cevent.h", f"{name}.h", f"{name}_functions.h"]}
         text = env.get_template(template).render(data={**data, "template_params": values, "raw_data": model}).strip()
+        if target == "crf" and file == "{name}.c":        # there "self" is the chsm_tst that the machine begins with
+            text = re.sub(r"\b(?:self|me)\s*->\s*(%s)\b" % "|".join(values["variables"] or ["(?!)"]), rf"(({name}_tst *)self)->\1", text)
         if text:                                          # nothing to say: no file (a machine without constants)
             out[file.format(**words)] = text + "\n"
     return out
 
 
-def save(files: dict[str, str], folder: str | Path, target: str = "c", name: str = "") -> list[Path]:
+def _crf(values: dict, data: dict, name: str, used: set) -> None:
+    """What the templates of CRF need to be complete: the signals, the object and the functions, not only the states."""
+    states = {s["title"] for s in data["states"].values() if s["type"] == "normal"}
+    others = {*data["user_signals"], *states, *used}
+    values["variables"] = [found[1] for line in data["variables"].splitlines() if (found := re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*(?:=.*)?;", line.split("//")[0]))]
+    values["ctor"] = f"{name}_machine_ctor" if f"{name}_ctor" in used else f"{name}_ctor"
+    if any(s.upper() in others for s in states):          # the enumeration of the states needs names of its own
+        values["state_id_prefix"] = f"{name.upper()}_ID_"
+    values["library"] = [f for f in data["functions"] if f.startswith("chsm_")]
+    values["called_with"] = {*data["user_inc_funcs"], *data["user_inc_guards"]}
+
+
+def _mine(target: str, name: str) -> set[str]:
+    return {k.format(name=identifier(name), NAME="", Name="") for k in TARGETS[target].keep}
+
+
+def missing(model: dict, files: dict[str, str], folder: str | Path, target: str, name: str, headers: str | Path | None = None) -> dict[str, list[str]]:
+    """What the drawing has and the files that belong to the user do not have yet: {file: [name]}."""
+    data, out = machine(model), {}
+    names = [*data["user_signals"], *data["functions"], *data["guards"], *data["choosers"], *flat(data, "cpp")["constants"]]
+    for file in _mine(target, name) & set(files):
+        path = _place(file, folder, headers)
+        if path.exists():
+            there = path.read_text(encoding="utf-8", errors="replace")
+            absent = [n for n in names if re.search(rf"\b{n}\b", files[file]) and not re.search(rf"\b{n}\b", there)]
+            if absent:
+                out[file] = sorted(absent)
+    return dict(sorted(out.items()))
+
+
+def _place(file: str, folder: str | Path, headers: str | Path | None) -> Path:
+    return Path(headers if headers and file.endswith((".h", ".hpp")) else folder) / file
+
+
+def save(files: dict[str, str], folder: str | Path, target: str = "c", name: str = "", headers: str | Path | None = None) -> list[Path]:
     """Writes generated files; those that are the user's (the functions) are only written when they are not there."""
-    folder, written = Path(folder), []
-    folder.mkdir(parents=True, exist_ok=True)
-    mine = {k.format(name=identifier(name), NAME="", Name="") for k in TARGETS[target].keep}
+    written = []
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    mine = _mine(target, name)
     for file, text in files.items():
-        path = folder / file
+        path = _place(file, folder, headers)
         if file in mine and path.exists():
             continue
         if not path.exists() or path.read_text(encoding="utf-8") != text:
@@ -241,8 +304,19 @@ class Project:
         model = model or self.model()
         data, out = machine(model), []
         for job in self.jobs:
-            out.append(self._job(job, dict(data), model))
+            if job.get("target"):
+                out += self._target(job, model)
+            else:
+                out.append(self._job(job, dict(data), model))
         return out
+
+    def _target(self, job: dict, model: dict) -> list[Path]:
+        """A job with one of the built-in targets: ``output`` is a folder, ``headers`` one for the headers."""
+        folders = [(self.base / job.get(key, job.get("output", "."))).resolve() for key in ("output", "headers")]
+        for folder in folders:
+            if not folder.is_dir():
+                raise ProjectError(f"{job.get('title', job['target'])}: the folder {folder} does not exist")
+        return save(generate(model, self.name, job["target"], job.get("template_params")), folders[0], job["target"], self.name, folders[1])
 
     def _job(self, job: dict, data: dict, model: dict) -> Path:
         for key in ("output", "template"):

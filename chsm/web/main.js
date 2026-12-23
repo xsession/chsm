@@ -109,9 +109,9 @@ class Editor {
 	}
 
 	// the machine ----------------------------------------------------------------------------------------
-	load({ model, name, path, jobs = [], warnings = [], new: fresh }, message = '') {
+	load({ model, name, path, kind = '', jobs = [], warnings = [], new: fresh }, message = '') {
 		this.model = new Model(model);
-		Object.assign(this, { name, path, jobs, fresh, selection: { type: null }, running: { active: [], transition: '' }, marks: new Map() });
+		Object.assign(this, { name, path, kind, jobs, fresh, selection: { type: null }, running: { active: [], transition: '' }, marks: new Map() });
 		this.panels.halt();
 		this.panels.folder = undefined;
 		this.drawing.gui.set_view(this.model.get_view());

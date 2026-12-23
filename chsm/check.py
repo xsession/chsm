@@ -36,7 +36,7 @@ def check(model: dict) -> list[Problem]:
         except StateMachineException as error:
             found += [Problem("error", message, number) for number, message in error.errors]
         else:
-            found += _flat(model, data["states"])
+            found += [*_flat(model, data["states"]), *_kind(model, data)]
     seen, out = set(), []
     for problem in sorted(found, key=lambda p: p.level):
         if (problem.message, problem.object) not in seen:
@@ -127,6 +127,17 @@ def _functions(model: dict) -> Iterator[Problem]:
             cexpr.statements(re.sub(r"\bself\b", "me", body))
         except cexpr.CError as error:
             yield Problem("warning", f"{name.removesuffix('()')}(): the simulation cannot read this: {error}")
+
+
+def _kind(model: dict, data: dict) -> Iterator[Problem]:
+    """What only one of the two kinds of machine can do."""
+    if model.get("kind") == "simple":
+        for name in sorted(f for f in data["user_funcs"] if f in ("chsm_defer", "chsm_recall")):
+            yield Problem("warning", f"{name}() belongs to CRF: a simple machine has no queue. Make it CRF-based (Code), or write the function yourself")
+    elif model.get("kind") == "crf":
+        titles = {s["title"]: key for key, s in data["states"].items() if s["type"] == "normal"}
+        for name in sorted(titles.keys() & set(data["user_signals"])):
+            yield Problem("error", f"{name} is a state and a signal; a CRF-based machine needs two names", titles[name])
 
 
 def _flat(model: dict, flat: dict) -> Iterator[Problem]:

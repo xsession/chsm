@@ -37,6 +37,9 @@ of a file, usually the header of the machine. Paths are relative to that file.
      - one of ``chsm/templates``, or a file in the ``.chsm`` folder
    * - ``template_params``
      - whatever the template uses, as ``data.template_params``
+   * - ``target``
+     - instead of ``template``: a built-in target (``c``, ``crf``, ``cpp``...) with all its files; ``output`` is then a folder, and
+       ``headers`` one for the headers. Files that are yours are written once
    * - ``insert``
      - ``{"start_mark": ..., "end_mark": ...}``: write only between these two lines of an existing file
    * - ``once``

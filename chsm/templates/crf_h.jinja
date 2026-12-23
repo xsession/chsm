@@ -1,0 +1,69 @@
+{% set p = data.template_params %}
+/* {{ p.name }}.h: the machine as an active object of CRF. CHSM writes this file once; from then on it is yours.
+ *
+ * In the program:
+ *
+ *     static {{ p.name }}_tst {{ p.name }};
+ *     static chsm_tst *machines_apst[] = {&{{ p.name }}.super, NULL};
+ *     static const cevent_tst event_st = {.sig = {{ data.user_signals[0] if data.user_signals else 'C_SIG_NONE' }}};
+ *     crf_tst crf;
+ *
+ *     {{ p.ctor }}(&{{ p.name }});
+ *     crf_init(&crf, machines_apst, NULL, 0);               the pools for events with data are the last two
+ *     chsm_init(&{{ p.name }}.super);
+ *     CRF_POST(&event_st, &{{ p.name }});                          also from an interrupt
+ *     while (CRF_STEP()) {}                                 in the main loop
+ */
+#ifndef {{ p.NAME }}_H
+#define {{ p.NAME }}_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "crf.h"
+{% if data.machine.constants %}
+#include "{{ p.name }}_config.h"
+{% endif %}
+
+#ifndef {{ p.NAME }}_SIGNAL_CLASS
+#define {{ p.NAME }}_SIGNAL_CLASS CRF_SIGNAL_CLASS_START      /* another number for every module of the program */
+#endif
+#define {{ p.NAME }}_EVENT_QUEUE_LEN 8                       /* both: a power of two */
+#define {{ p.NAME }}_DEFER_QUEUE_LEN 4
+{% if data.user_signals %}
+
+/* The signals. Leave out those that another module of the program has already. */
+typedef enum {{ p.name }}_signals_ten
+{
+{% for signal in data.user_signals %}
+    {{ signal }}{{ ' = SIGNAL_FROM_CLASS(' ~ p.NAME ~ '_SIGNAL_CLASS)' if loop.first }},{% if signal in data.notes %} /* {{ data.notes[signal] | replace('\n', ' ') }} */{% endif %}
+
+{% endfor %}
+} {{ p.name }}_signals_ten;
+
+/* The events of CRF_NEW(): a type of its own, that begins with a cevent_tst, for an event with data. */
+{% for signal in data.user_signals %}
+#define {{ signal }}_TYPE cevent_tst
+{% endfor %}
+{% endif %}
+
+typedef struct {{ p.name }}_tst
+{
+    chsm_tst super;                                      /* has to be the first */
+    const cevent_tst *events_apst[{{ p.NAME }}_EVENT_QUEUE_LEN + {{ p.NAME }}_DEFER_QUEUE_LEN];
+{% for line in data.variables.splitlines() if line.strip() %}
+    {{ line.split('=')[0].strip().rstrip(';').strip() }};{% if '//' in line %} /* {{ line.split('//', 1)[1].strip() }} */{% endif %}
+
+{% endfor %}
+} {{ p.name }}_tst;
+
+void {{ p.ctor }}({{ p.name }}_tst *self);
+chsm_result_ten {{ p.top_func }}(chsm_tst *self, const cevent_tst *e_pst);
+
+/* The functions with parameters; {{ p.name }}_functions.h has the others. */
+{% for type, names in [('void', data.functions), ('bool', data.guards)] %}
+{% for name in names if name in p.called_with and name not in p.library %}
+{{ type }} {{ name }}(chsm_tst *self, const cevent_tst *e_pst{% for a in data.arguments[name] %}, {{ a }}{% endfor %});
+{% endfor %}
+{% endfor %}
+
+#endif

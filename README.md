@@ -41,8 +41,23 @@ chsm generate doc/lamp.html -t rust     # code without the editor
 chsm run inc/lamp.h                     # the jobs of .chsm/settings.json
 chsm check doc/*.html
 chsm convert oven.qmodel oven.html
-chsm new my_module                      # a CRF module with a drawing and a unit test
+chsm new my_module --kind simple        # a module in plain C: drawing, code, test; no library
+chsm new my_module --kind crf           # the same on the CRF library
+chsm new my_sensor                      # a CRF driver for a sensor on I2C, for languages/c/modules
 ```
+
+### Simple or CRF-based
+
+A drawing says which kind of machine it is in C (*Code* in the editor: **Simple** | **CRF-based**); `chsm generate` follows it.
+
+| | Simple | CRF-based |
+| --- | --- | --- |
+| needs | nothing | the library in `languages/c/c_rf` |
+| an event | a call: `lamp_dispatch(&lamp, LAMP_SWITCH)` is done when it returns | is put into the queue of the machine: `CRF_POST(&event, &lamp)`, also by an interrupt |
+| events with data, defer and recall, several machines | no | yes |
+| functions get | `lamp_t *self` and their parameters | `chsm_tst *self`, the event, and their parameters |
+
+The drawing, its variables and the C bodies of its functions are the same for both, so a machine can begin simple and become CRF-based later.
 
 `python -m chsm` does the same without installing, if Jinja is there.
 

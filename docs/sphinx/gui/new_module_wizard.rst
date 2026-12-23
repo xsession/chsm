@@ -7,6 +7,9 @@ New Module Wizard
 The **New Module** wizard generates a complete, build-ready module
 directory from a Cookiecutter template.
 
+On the command line, ``chsm new NAME --kind simple`` makes a small module in plain C and ``--kind crf`` the same on the CRF library,
+each with a drawing, its code and a test that builds with CMake. What follows is the third kind, a CRF driver for a sensor.
+
 Opening the Wizard
 ===================
 

@@ -57,7 +57,7 @@ static void {{ p.api }}_handle({{ p.name }}_t *self, {{ p.name }}_signal_t signa
         {
 {% for id, signal in state.signals.items() | sort %}
         case {{ p.NAME }}_{{ id.upper() }}:
-{% for key, guard in signal.guards.items() %}
+{% for key, guard in signal.guards | reached %}
 {% if key %}
             if ({{ (guard.guard_func, guard.guard_param) | call('self') }})
             {

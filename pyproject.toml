@@ -23,7 +23,7 @@ packages = ["chsm", "chsm.hsm"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-chsm = ["templates/*", "web/**/*", "module_template/**/*", "module_template/*/.chsm/*", "module_template/*/test/*/.gitkeep"]
+chsm = ["templates/*", "web/**/*", "module_template/**/*", "module_starter/**/*", "module_starter/.chsm/*", "module_template/*/.chsm/*", "module_template/*/test/*/.gitkeep"]
 
 [tool.setuptools.dynamic]
 version = { attr = "chsm.__version__" }
