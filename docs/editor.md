@@ -5,6 +5,8 @@ The editor is a web page that CHSM serves on your own computer. Start it with `c
 
 The screen has four parts: the bar at the top, the drawing, the linear view, and the panel at the right.
 
+![The editor: the drawing, the linear view and the panel](images/editor.png)
+
 ## The bar
 
 | Control | What it does |
@@ -99,6 +101,8 @@ The same list on the command line: `chsm check doc/lamp.html`.
 
 ### Simulate
 
+![Events are sent to the simulated machine](images/simulate.gif)
+
 Runs the machine in the same order as the generated code.
 
 - **Start** begins at the initial state. **Start again** and **Stop** do what they say.
@@ -123,6 +127,8 @@ Tests run the simulation, not compiled code. They are saved with the drawing.
 
 ### Code
 
+![The Code tab](images/code.png)
+
 Shows the code of the machine, live, in the language you choose.
 
 - **Language**: C, C++, C#, Rust, Java, Python, TypeScript, JavaScript, Verilog, VHDL 2008, draw.io, QModel.
@@ -137,6 +143,8 @@ Files that are yours, like `lamp_functions.c`, are written only once. When your 
 the drawing has, the editor says so and leaves the file alone.
 
 ### Live
+
+![The views follow a running system, with the heat of its states](images/live.png)
 
 Follows a machine that runs somewhere else: on a board, in an emulator, or in a program on your PC.
 
