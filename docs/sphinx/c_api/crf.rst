@@ -22,7 +22,8 @@ Overview
 state machines and memory pools, drives the event loop, and provides
 the event allocation / garbage-collection API.
 
-A single global instance ``crf`` is declared in ``crf.c``.
+The macros use one global instance named ``crf``.  ``crf.h`` declares it; the
+program defines it: ``crf_tst crf;``.
 
 Types
 =====
@@ -55,7 +56,7 @@ Constants
    * - Name
      - Description
    * - ``CRF_MAX_POOL_COUNT``
-     - Maximum pools per instance (default 4).
+     - 4. Not checked; ``pool_id`` has room for 15 pools.
 
 Functions
 =========
@@ -75,7 +76,7 @@ Initialise the framework.
 :param self: Framework instance.
 :param chsm_ap: NULL-terminated array of state machine pointers.
 :param pool_ast: Array of memory pools.
-:param pool_cnt: Number of pools (≤ ``CRF_MAX_POOL_COUNT``).
+:param pool_cnt: Number of pools, at most 15.
 :returns: ``false`` on parameter error.
 
 ``crf_new_event``
@@ -87,7 +88,8 @@ Initialise the framework.
                         uint32_t size,
                         signal_t sig);
 
-Allocate an event from the first pool whose block size ≥ ``size``.
+Allocate an event from the first pool whose block size ≥ ``size`` and that
+has a free block.  Put the pools in the order of their size.
 
 :param size: Required event size in bytes.
 :param sig: Signal to write into ``cevent_tst.sig``.
@@ -105,9 +107,8 @@ matching pool index + 1.
    void crf_publish(crf_tst         *self,
                      const cevent_tst *e);
 
-Placeholder for publish/subscribe.  Posts the event to **every**
-registered state machine's event queue while incrementing ``ref_cnt``
-accordingly.
+**Does nothing**: publish/subscribe is not written yet.  Use ``crf_post`` or
+``CRF_EMIT``.
 
 ``crf_post``
 -------------
@@ -118,7 +119,8 @@ accordingly.
                   cevent_tst  *e,
                   cqueue_tst  *q);
 
-Post an event to a specific queue (increments ``ref_cnt``).
+Post an event to a specific queue (increments ``ref_cnt``).  When the queue is
+full the event is lost and nothing tells so; ``cqueue_put`` returns ``-1``.
 
 ``crf_step``
 -------------
@@ -131,8 +133,8 @@ Run one processing cycle:
 
 1. Iterate over all state machines in ``chsm_ap``.
 2. For each HSM, dequeue one event.
-3. Dispatch the event (``chsm_dispatch``).
-4. Garbage-collect the event (``crf_gc``).
+3. Call the current state handler with the event.
+4. If no other queue holds the event (``ref_cnt`` is 0), free it (``crf_gc``).
 
 :returns: ``true`` if at least one event was processed.
 
@@ -144,8 +146,8 @@ Run one processing cycle:
    void crf_gc(crf_tst         *self,
                 const cevent_tst *e);
 
-Decrement the event's ``ref_cnt``.  If it reaches zero, return the
-event to its pool via ``cpool_gc``.  Static events (``pool_id == 0``)
+Return the event to its pool via ``cpool_gc``, whatever its ``ref_cnt`` is.
+Call it only for an event that was never put into a queue.  Static events (``pool_id == 0``)
 are never freed.
 
 Convenience Macros
@@ -183,12 +185,12 @@ These macros operate on the global ``crf`` instance.
 
 .. code-block:: c
 
-   #define CRF_SEND_FUNC(hsm)     ((hsm)->send)
-   #define CRF_SET_SEND_FUNC(hsm, fn)  ((hsm)->send = (fn))
+   #define CRF_SEND_FUNC(hsm_pst)            ((chsm_tst *)hsm_pst)->send
+   #define CRF_SET_SEND_FUNC(hsm_pst, func)  CRF_SEND_FUNC(hsm_pst) = (void (*)(chsm_tst *, const cevent_tst *))func
 
 Access or assign the ``send`` callback of a state machine.  The
-``send`` function is called by ``CRF_EMIT`` and is typically wired
-to a communication peripheral driver.
+``send`` function is called by ``CRF_EMIT``; the program decides in it which
+queues get the event.  Until one is set, ``CRF_EMIT`` does nothing.
 
 Usage Pattern
 ==============
@@ -200,10 +202,8 @@ Usage Pattern
    e->payload = 42;
 
    /* Route A — post to a specific queue */
-   CRF_POST(e, &target_hsm.base.event_q_st);
+   CRF_POST(e, &target_hsm);
 
-   /* Route B — emit via send callback */
+   /* or Route B — emit via send callback, inside of a handler */
    CRF_EMIT(e);
 
-   /* Route C — publish to all HSMs */
-   crf.publish(&crf, (const cevent_tst *)e);

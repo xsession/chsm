@@ -32,20 +32,20 @@ Key Features
    .. grid-item-card:: Multi-Language Code Generation
       :margin: 0
 
-      Generate C, Python, JavaScript, Java and VHDL state machine
-      implementations from a single model.
+      Generate C, C++, C#, Rust, Java, Python, TypeScript, JavaScript,
+      Verilog and VHDL from one drawing.
 
    .. grid-item-card:: CRF Runtime Library
       :margin: 0
 
-      Deterministic, real-time C framework with lock-free queues,
-      O(1) memory pools and run-to-completion semantics.
+      A small C library with event queues that interrupts can fill,
+      memory pools and run-to-completion.
 
    .. grid-item-card:: Configurable Footprint
       :margin: 0
 
-      Compile-time switches strip function pointers, debug
-      infrastructure and counters for sub-1 KB RAM targets.
+      Compile-time switches leave out function pointers, the debug
+      log and counters to save RAM.
 
 
 .. toctree::

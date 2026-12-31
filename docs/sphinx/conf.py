@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 
 # -- Path setup ---------------------------------------------------------------
-sys.path.insert(0, os.path.abspath("../../gui"))
+sys.path.insert(0, os.path.abspath("../.."))
 
 # -- Project information ------------------------------------------------------
 project = "CHSM"

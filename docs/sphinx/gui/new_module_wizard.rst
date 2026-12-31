@@ -1,104 +1,51 @@
-.. _gui_new_module_wizard:
+.. _gui_new_module:
 
 ===========================
-New Module Wizard
+A New Sensor Driver
 ===========================
 
-The **New Module** wizard generates a complete, build-ready module
-directory from a Cookiecutter template.
+``chsm new NAME`` without ``--kind`` makes the draft of a CRF module for a sensor on I2C. It is made on the command line; the editor
+has no form for it. The two small kinds, ``simple`` and ``crf``, are in :ref:`first_module`.
 
-On the command line, ``chsm new NAME --kind simple`` makes a small module in plain C and ``--kind crf`` the same on the CRF library,
-each with a drawing, its code and a test that builds with CMake. What follows is the third kind, a CRF driver for a sensor.
+.. code-block:: bash
 
-Opening the Wizard
-===================
-
-1. In the editor, click **File → New Module** (or press :kbd:`Ctrl+N`).
-2. A dedicated browser page opens with the module creation form.
-
-Form Fields
-============
-
-.. list-table::
-   :widths: 25 15 60
-   :header-rows: 1
-
-   * - Field
-     - Required
-     - Description
-   * - Module Name
-     - Yes
-     - Snake-case identifier (e.g. ``lm73``).
-   * - Description
-     - No
-     - One-line summary.
-   * - Author
-     - No
-     - Author name for file headers.
-   * - Company
-     - No
-     - Company name for copyright headers.
-   * - Licence
-     - No
-     - Licence identifier: ``MIT``, ``BSD``, ``Apache``, ``Proprietary``.
-   * - Output Directory
-     - Yes
-     - Root path where the module folder is created.
-   * - Comm Peripheral
-     - Yes
-     - ``i2c``, ``spi``, or ``none``.
-   * - Unit Test
-     - No
-     - Generate Unity test scaffold (checkbox).
-   * - Signal Class
-     - No
-     - Integer signal class ID for the module.
-   * - Queue Size
-     - No
-     - Event queue depth (power of 2).
-   * - Defer Queue Size
-     - No
-     - Defer queue depth (power of 2).
-
-Communication Peripheral
-=========================
-
-When ``Comm Peripheral`` is set to ``i2c`` or ``spi``, the template
-includes:
-
-* A peripheral driver header include.
-* Pre-defined I/O events (``SIG_TX_DONE``, ``SIG_RX_DONE``).
-* A ``send`` callback stub wired to the peripheral HAL.
-
-When set to ``none``, peripheral-specific code is omitted entirely.
-
-Generated Directory Structure
-==============================
+   cd languages/c/modules/devices
+   chsm new my_sensor
 
 .. code-block:: text
 
-   <module_name>/
+   my_sensor/
+   ├── .chsm/settings.json
    ├── CMakeLists.txt
+   ├── doc/my_sensor.html
    ├── inc/
-   │   └── <module_name>.h
+   │   ├── my_sensor.h
+   │   ├── my_sensor_functions.h
+   │   └── my_sensor_regs.h
    ├── src/
-   │   └── <module_name>.c
+   │   ├── my_sensor.c
+   │   └── my_sensor_functions.c
    └── test/
-       └── test_<module_name>.c     ← only if Unit Test checked
+       ├── CMakeLists.txt
+       └── tsrc/
+           ├── main.c
+           └── ut_my_sensor_test.c
 
-The generated ``CMakeLists.txt`` integrates with the project's
-``add_module_lib`` / ``add_module_test`` CMake macros.
+What Is Left to Do
+==================
 
-After Generation
-=================
+The draft is the driver of the LM73 temperature sensor with another name. Add ``add_subdirectory(my_sensor)`` to
+``devices/CMakeLists.txt``, and it builds and passes its unit test (``my_sensor_test``). Then, for your chip:
 
-1. Copy or move the directory into ``languages/c/modules/``.
-2. Open the ``.chsm`` model in the editor and draw states.
-3. Generate code to populate the state-machine logic.
-4. Build:
+1. Change the registers and the address in ``inc/my_sensor_regs.h``, and ``MY_SENSOR_ID_REG_VALUE`` in ``inc/my_sensor.h``.
+2. Add ``SIG_CLASS_MY_SENSOR`` to ``signal_classes_modules/inc/signal_classes_modules.h`` and write it as ``MY_SENSOR_SIG_CLASS`` in
+   ``inc/my_sensor.h``. Until then every draft has class 600, so two of them must not be in one program.
+3. Change the drawing and generate the code: ``chsm run my_sensor/inc/my_sensor.h``.
+4. Adapt ``src/my_sensor_functions.c`` and the unit test.
 
-   .. code-block:: bash
+Fields of the Template
+======================
 
-      cd languages/c
-      cmake -B build -S .
-      cmake --build build
+The request ``new_module`` of the HTTP API can also fill in fields of the template (``chsm/module_template/cookiecutter.json``). The
+command line uses the defaults. ``comm_periph`` chooses the library in ``CMakeLists.txt``: ``i2c`` (the default), ``spi``, ``can`` or
+anything else for none.

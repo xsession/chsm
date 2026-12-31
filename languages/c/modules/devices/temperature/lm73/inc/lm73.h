@@ -49,7 +49,7 @@ typedef enum lm73_signals_ten
 typedef struct lm73_temp_tst
 {
     cevent_tst          super;              // Signal and GC stuff
-    int32_t             temp_C_i32;         // Temperature
+    int32_t             temp_C_i32;         // Temperature in 0.001 °C
     uint16_t            id_u16;             // Sensor ID
 } lm73_temp_tst;
 
@@ -78,7 +78,7 @@ struct lm73_tst
     /* PUBLIC */
     chsm_tst            super;
     lm73_cfg_tst        config_st;
-    int16_t             temp_C_i32;
+    int32_t             temp_C_i32;         // in 0.001 °C
     bool                valid_b;
     uint16_t            resolution_u16;
 

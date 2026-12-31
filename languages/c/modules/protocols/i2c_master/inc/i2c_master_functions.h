@@ -61,8 +61,6 @@ typedef enum i2c_master_state_id_ten
     S_WR_READ = 6,
     S_SCAN_IDLE = 9,
     S_SCAN_WRITE = 11,
-    S_I2C_MASTER_RESET_SLAVE_COMM = 12,
-    S_RESET_PERIPH = 13,
 } i2c_master_state_id_ten;
 
 /*

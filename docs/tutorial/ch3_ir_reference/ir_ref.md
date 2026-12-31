@@ -28,6 +28,12 @@ The IR (Intermediate Representation) organizes the key data for the state machin
 - **`user_inc_funcs`**: Functions called with extra parameters in the drawing.
 - **`user_inc_guards`**: Guard called with extra parameters in the drawing.
 - **`notes`**: Notes linked to functions and signals.
+- **`functions`**, **`guards`**, **`choosers`**: All actions, all guards, and all functions that choose a state, with and without parameters.
+- **`arguments`**: For each function, its parameters as C declares them.
+- **`code`**: For each function, its C body from the drawing.
+- **`variables`**: The variables of the machine, as they are written in the drawing.
+- **`version`**: The version of CHSM.
+- **`machine`** *(optional)*: The machine prepared for one language. It is there when the job has a `language`.
 - **`template_params`**: Parameters provided in the job file for customization.
 - **`raw_data`** *(optional)*: Raw graphical data, useful for exporting graphics to other formats, such as the `drawio` template.
 
@@ -73,6 +79,7 @@ This is a dictionary containing all the guards to evaluate when processing an ev
 - **`target_type`**: Specifies the type of the target:
   - **`normal`**: The target is a standard state.
   - **`call`**: The target is a function call.
+- **`transition`**: The identifier of the transition in the drawing. It is missing for an event that is handled inside the state.
 - **`target_params`**: Parameters to pass to a call target. This attribute is only present if **`target_type`** is **`call`**.
 
 All other attributes in this dictionary should be ignored.
@@ -105,7 +112,7 @@ This is a list of all signals that appear at least once in the drawing.
 
 ## data.notes
 
-In Cgen, you can attach notes to almost any string by clicking on the text in the drawing and entering content into the `Text` field. These notes are stored in this dictionary. The default Cgen C templates use these notes to generate comments for the associated functions and signals.
+In Cgen, you can attach a note to every function and signal: click on its name in the drawing (not on the line) and write into the field *Comment* in the tab *Edit*. These notes are stored in this dictionary. The default Cgen C templates use these notes to generate comments for the associated functions and signals.
 
 ## data.template_params
 

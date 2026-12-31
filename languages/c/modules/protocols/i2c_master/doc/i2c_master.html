@@ -41,6 +41,9 @@
     --transition-line-color: rgb(70, 130, 180);
     --transition-arrow-color: rgb(70, 130, 180);
 
+    /* debug */
+    --debug-active-state-color: rgb(255, 140, 0);
+
     /* main.css */
     --sidebar-handle-border-left-color: rgb(221, 221, 221);
     --sidebar-handle-hover-border-left-color: rgb(170, 170, 170);
@@ -215,19 +218,78 @@
     stroke-width: 0.0;
 }
 
+/* Debug: active state highlight */
+.state_border_debug_active {
+    stroke: var(--debug-active-state-color, #ff8c00);
+    stroke-width: 1.0;
+    opacity: 0.7;
+    stroke-dasharray: 1 0.5;
+}
+
+/* Debug panel styles */
+.debug-status-on {
+    color: #22c55e;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
+.debug-status-listening {
+    color: #f59e0b;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
+.debug-status-off {
+    color: #888;
+    font-size: 0.85em;
+}
+
+.debug-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: 0.85em;
+}
+
+.debug-list li {
+    padding: 1px 4px;
+    border-bottom: 1px solid rgba(128,128,128,0.2);
+}
+
+.debug-list li.debug-active-item {
+    color: var(--debug-active-state-color, #ff8c00);
+    font-weight: bold;
+}
+
+.debug-var-table {
+    width: 100%;
+    font-size: 0.85em;
+    border-collapse: collapse;
+}
+
+.debug-var-table th,
+.debug-var-table td {
+    text-align: left;
+    padding: 1px 4px;
+    border-bottom: 1px solid rgba(128,128,128,0.2);
+}
+
+.debug-var-table td:last-child {
+    font-family: monospace;
+}
+
+.debug-event-log {
+    max-height: 150px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.8em;
+}
+
     </style>
 </head>
 <body>
     <main>
-        
-			<svg height="100%" width="100%" style="cursor: auto;">
-				<g display="none">
-					<path id="arrow" d="M 0 0 L 0.9 -0.4 L 0.9 0.4 Z" class="arrow_template"></path>
-				</g>
-				<g id="drawing" transform="translate(124, 78) scale(8, 8)"><g><path d="M 61 77 L 61 74 L 31 74" class="transition_line"></path><use href="#arrow" transform="translate(31 74) " class="transition_arrow" display="block"></use><text x="46" y="73.6" class="transition_label"></text><path d="M 61 77 L 61 74 L 31 74" class="transition_handle"></path></g><g><path d="M 31 71 L 64 71 L 64 77" class="transition_line"></path><use href="#arrow" transform="translate(64 77) rotate(-90) " class="transition_arrow" display="block"></use><text x="32.5" y="70.6" class="transition_label"><tspan class="function">SIG_I2C_RESET_PERIPH</tspan></text><path d="M 31 71 L 64 71 L 64 77" class="transition_handle"></path></g><g><path d="M 27 10 L 27 8 L 27 8 L 27 6" class="transition_line"></path><use href="#arrow" transform="translate(27 6) rotate(90) " class="transition_arrow" display="block"></use><text x="27.5" y="7.6" class="transition_label"><tspan class="function">SIG_I2C_RESET_SLAVE_COMM</tspan></text><path d="M 27 10 L 27 8 L 27 8 L 27 6" class="transition_handle"></path></g><g><path d="M 19 6 L 19 9 L 19 9 L 19 10" class="transition_line"></path><use href="#arrow" transform="translate(19 10) rotate(-90) " class="transition_arrow" display="block"></use><text x="19.5" y="8.6" class="transition_label"></text><path d="M 19 6 L 19 9 L 19 9 L 19 10" class="transition_handle"></path></g><g><path d="M 19 -4 L 19 -3 L 11 -3 L 11 8 L 15 8 L 15 10" class="transition_line"></path><use href="#arrow" transform="translate(15 10) rotate(-90) " class="transition_arrow" display="block"></use><text x="11.5" y="0.6" class="transition_label"></text><path d="M 19 -4 L 19 -3 L 11 -3 L 11 8 L 15 8 L 15 10" class="transition_handle"></path></g><g><path d="M 91 21 L 54 21 L 54 21 L 31 21" class="transition_line"></path><use href="#arrow" transform="translate(31 21) " class="transition_arrow" display="block"></use><text x="65" y="20.6" class="transition_label">[<tspan class="function">i2c_master_fault_cnt</tspan>(<tspan class="function">I2C_MASTER_FAUL_CNT</tspan>)]</text><path d="M 91 21 L 54 21 L 54 21 L 31 21" class="transition_handle"></path></g><g><path d="M 91 11 L 54 11 L 54 11 L 31 11" class="transition_line"></path><use href="#arrow" transform="translate(31 11) " class="transition_arrow" display="block"></use><text x="52.5" y="10.6" class="transition_label"><tspan class="function">SIG_I2C_DEFER_QUEUE_OVERFLOW</tspan>/ <tspan class="function">i2c_master_clear_defer_queue()</tspan></text><path d="M 91 11 L 54 11 L 54 11 L 31 11" class="transition_handle"></path></g><g><path d="M 91 13 L 54 13 L 54 13 L 31 13" class="transition_line"></path><use href="#arrow" transform="translate(31 13) " class="transition_arrow" display="block"></use><text x="60" y="12.6" class="transition_label"><tspan class="function">SIG_I2C_QUEUE_OVERFLOW</tspan>/ <tspan class="function">i2c_master_clear_queue()</tspan></text><path d="M 91 13 L 54 13 L 54 13 L 31 13" class="transition_handle"></path></g><g><path d="M 35 102 L 41 102 L 41 104 L 35 104" class="transition_line"></path><use href="#arrow" transform="translate(35 104) " class="transition_arrow" display="block"></use><text x="35.5" y="101.6" class="transition_label">[<tspan class="function">i2c_master_device_addr_max_cnt()</tspan>]</text><path d="M 35 102 L 41 102 L 41 104 L 35 104" class="transition_handle"></path></g><g><path d="M 77 113 L 53 113 L 53 113 L 35 113" class="transition_line"></path><use href="#arrow" transform="translate(35 113) " class="transition_arrow" display="block"></use><text x="38.5" y="112.6" class="transition_label"><tspan class="function">SIG_I2C_WRITE_SUCCESS</tspan>/ <tspan class="function">i2c_master_inc_success_dev_addr()</tspan></text><path d="M 77 113 L 53 113 L 53 113 L 35 113" class="transition_handle"></path></g><g><path d="M 73 107 L 51 107 L 51 107 L 35 107" class="transition_line"></path><use href="#arrow" transform="translate(35 107) " class="transition_arrow" display="block"></use><text x="46.5" y="106.6" class="transition_label"><tspan class="function">SIG_I2C_WRITE_FAIL</tspan>/ <tspan class="function">i2c_master_inc_dev_addr()</tspan></text><path d="M 73 107 L 51 107 L 51 107 L 35 107" class="transition_handle"></path></g><g><path d="M 29 101 L 29 89 L 29 89 L 29 80" class="transition_line"></path><use href="#arrow" transform="translate(29 80) rotate(90) " class="transition_arrow" display="block"></use><text x="29.5" y="88.6" class="transition_label"><tspan class="function">SIG_I2C_ADDRS_RELEASE</tspan></text><path d="M 29 101 L 29 89 L 29 89 L 29 80" class="transition_handle"></path></g><g><path d="M 35 110 L 46 110 L 46 110 L 77 110" class="transition_line"></path><use href="#arrow" transform="translate(77 110) rotate(180) " class="transition_arrow" display="block"></use><text x="35.5" y="109.6" class="transition_label"><tspan class="function">SIG_I2C_W_TRANSACTION</tspan></text><path d="M 35 110 L 46 110 L 46 110 L 77 110" class="transition_handle"></path></g><g><path d="M 23 97 L 23 97 L 23 101" class="transition_line"></path><use href="#arrow" transform="translate(23 101) rotate(-90) " class="transition_arrow" display="block"></use><text x="23.5" y="99.1" class="transition_label"></text><path d="M 23 97 L 23 97 L 23 101" class="transition_handle"></path></g><g><path d="M 16 80 L 16 87 L 16 87 L 16 91" class="transition_line"></path><use href="#arrow" transform="translate(16 91) rotate(-90) " class="transition_arrow" display="block"></use><text x="16.5" y="83.19999999999999" class="transition_label"><tspan class="function">SIG_I2C_BUS_SCAN</tspan></text><path d="M 16 80 L 16 87 L 16 87 L 16 91" class="transition_handle"></path></g><g><path d="M 42 -15 L 42 -15 L 42 -12" class="transition_line"></path><use href="#arrow" transform="translate(42 -12) rotate(-90) " class="transition_arrow" display="block"></use><text x="42.5" y="-14.9" class="transition_label"></text><path d="M 42 -15 L 42 -15 L 42 -12" class="transition_handle"></path></g><g><path d="M 104 51 L 104 51 L 104 54" class="transition_line"></path><use href="#arrow" transform="translate(104 54) rotate(-90) " class="transition_arrow" display="block"></use><text x="104.5" y="52.099999999999994" class="transition_label"></text><path d="M 104 51 L 104 51 L 104 54" class="transition_handle"></path></g><g><path d="M 91 18 L 37 18 L 37 18 L 31 18" class="transition_line"></path><use href="#arrow" transform="translate(31 18) " class="transition_arrow" display="block"></use><text x="62" y="17.6" class="transition_label"><tspan class="function">SIG_I2C_READ_FAIL</tspan>/ <tspan class="function">i2c_master_send_fail_response()</tspan></text><path d="M 91 18 L 37 18 L 37 18 L 31 18" class="transition_handle"></path></g><g><path d="M 91 16 L 37 16 L 37 16 L 31 16" class="transition_line"></path><use href="#arrow" transform="translate(31 16) " class="transition_arrow" display="block"></use><text x="61" y="15.6" class="transition_label"><tspan class="function">SIG_I2C_WRITE_FAIL</tspan>/ <tspan class="function">i2c_master_send_fail_response()</tspan></text><path d="M 91 16 L 37 16 L 37 16 L 31 16" class="transition_handle"></path></g><g><path d="M 96 67 L 41 67 L 41 67 L 31 67" class="transition_line"></path><use href="#arrow" transform="translate(31 67) " class="transition_arrow" display="block"></use><text x="41.5" y="66.6" class="transition_label"><tspan class="function">SIG_I2C_READ_SUCCESS</tspan>/ <tspan class="function">i2c_master_send_success_response()</tspan></text><path d="M 96 67 L 41 67 L 41 67 L 31 67" class="transition_handle"></path></g><g><path d="M 98 60 L 98 61 L 98 61 L 98 64" class="transition_line"></path><use href="#arrow" transform="translate(98 64) rotate(-90) " class="transition_arrow" display="block"></use><text x="98.5" y="62.2" class="transition_label"><tspan class="function">SIG_I2C_WRITE_SUCCESS</tspan></text><path d="M 98 60 L 98 61 L 98 61 L 98 64" class="transition_handle"></path></g><g><path d="M 31 46 L 42 46 L 42 46 L 93 46" class="transition_line"></path><use href="#arrow" transform="translate(93 46) rotate(180) " class="transition_arrow" display="block"></use><text x="35.5" y="45.6" class="transition_label"><tspan class="function">SIG_I2C_WR_TRANSACTION</tspan></text><path d="M 31 46 L 42 46 L 42 46 L 93 46" class="transition_handle"></path></g><g><path d="M 93 39 L 42 39 L 42 39 L 31 39" class="transition_line"></path><use href="#arrow" transform="translate(31 39) " class="transition_arrow" display="block"></use><text x="41" y="38.6" class="transition_label"><tspan class="function">SIG_I2C_READ_SUCCESS</tspan>/ <tspan class="function">i2c_master_send_success_response()</tspan></text><path d="M 93 39 L 42 39 L 42 39 L 31 39" class="transition_handle"></path></g><g><path d="M 31 37 L 42 37 L 42 37 L 93 37" class="transition_line"></path><use href="#arrow" transform="translate(93 37) rotate(180) " class="transition_arrow" display="block"></use><text x="35.5" y="36.6" class="transition_label"><tspan class="function">SIG_I2C_R_TRANSACTION</tspan></text><path d="M 31 37 L 42 37 L 42 37 L 93 37" class="transition_handle"></path></g><g><path d="M 93 30 L 42 30 L 42 30 L 31 30" class="transition_line"></path><use href="#arrow" transform="translate(31 30) " class="transition_arrow" display="block"></use><text x="41" y="29.6" class="transition_label"><tspan class="function">SIG_I2C_WRITE_SUCCESS</tspan>/ <tspan class="function">i2c_master_send_success_response()</tspan></text><path d="M 93 30 L 42 30 L 42 30 L 31 30" class="transition_handle"></path></g><g><path d="M 31 28 L 42 28 L 42 28 L 93 28" class="transition_line"></path><use href="#arrow" transform="translate(93 28) rotate(180) " class="transition_arrow" display="block"></use><text x="35.5" y="27.6" class="transition_label"><tspan class="function">SIG_I2C_W_TRANSACTION</tspan></text><path d="M 31 28 L 42 28 L 42 28 L 93 28" class="transition_handle"></path></g>
-				<g transform="translate(-100000000, -100000000)"><rect x="0" y="0" width="200000000" height="200000000" class="state_body"></rect><line x1="0" y1="2" x2="200000000" y2="2" class="state_separator"></line><line x1="0" y1="2" x2="200000000" y2="2" class="state_separator"></line><line x1="199999999" y1="200000000" x2="200000000" y2="199999999" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">__top__</text><rect x="0" y="0" width="200000000" height="2" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"></text><rect x="0" y="0" width="200000000" height="200000000" class="state_border"></rect><circle cx="199999999.75" cy="199999999.75" class="state_resize_handle"></circle></g><g transform="translate(12, 10)"><rect x="0" y="0" width="19" height="70" class="state_body"></rect><line x1="0" y1="2" x2="19" y2="2" class="state_separator"></line><line x1="0" y1="6" x2="19" y2="6" class="state_separator"></line><line x1="18" y1="70" x2="19" y2="69" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_idle</text><rect x="0" y="0" width="19" height="6" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">clear_transaction_info()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">chsm_recall</tspan></tspan></text><rect x="0" y="0" width="19" height="70" class="state_border"></rect><circle cx="18.75" cy="69.75" class="state_resize_handle"></circle></g><g transform="translate(91, 7)"><rect x="0" y="0" width="32" height="67" class="state_body"></rect><line x1="0" y1="2" x2="32" y2="2" class="state_separator"></line><line x1="0" y1="12" x2="32" y2="12" class="state_separator"></line><line x1="31" y1="67" x2="32" y2="66" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_busy</text><rect x="0" y="0" width="32" height="12" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">store_transaction_info()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">i2c_master_stop()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">SIG_I2C_W_TRANSACTION</tspan>/ <tspan class="function">chsm_defer</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">SIG_I2C_R_TRANSACTION</tspan>/ <tspan class="function">chsm_defer</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">SIG_I2C_WR_TRANSACTION</tspan>/ <tspan class="function">chsm_defer</tspan></tspan></text><rect x="0" y="0" width="32" height="67" class="state_border"></rect><circle cx="31.75" cy="66.75" class="state_resize_handle"></circle></g><g transform="translate(93, 26)"><rect x="0" y="0" width="23" height="7" class="state_body"></rect><line x1="0" y1="2" x2="23" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="23" y2="4" class="state_separator"></line><line x1="22" y1="7" x2="23" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_write</text><rect x="0" y="0" width="23" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_master_start_tx()</tspan></tspan></text><rect x="0" y="0" width="23" height="7" class="state_border"></rect><circle cx="22.75" cy="6.75" class="state_resize_handle"></circle></g><g transform="translate(93, 35)"><rect x="0" y="0" width="23" height="7" class="state_body"></rect><line x1="0" y1="2" x2="23" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="23" y2="4" class="state_separator"></line><line x1="22" y1="7" x2="23" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_read</text><rect x="0" y="0" width="23" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_master_start_rx()</tspan></tspan></text><rect x="0" y="0" width="23" height="7" class="state_border"></rect><circle cx="22.75" cy="6.75" class="state_resize_handle"></circle></g><g transform="translate(93, 44)"><rect x="0" y="0" width="28" height="28" class="state_body"></rect><line x1="0" y1="2" x2="28" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="28" y2="4" class="state_separator"></line><line x1="27" y1="28" x2="28" y2="27" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_write_read</text><rect x="0" y="0" width="28" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"></tspan></text><rect x="0" y="0" width="28" height="28" class="state_border"></rect><circle cx="27.75" cy="27.75" class="state_resize_handle"></circle></g><g transform="translate(96, 54)"><rect x="0" y="0" width="17" height="6" class="state_body"></rect><line x1="0" y1="2" x2="17" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="17" y2="4" class="state_separator"></line><line x1="16" y1="6" x2="17" y2="5" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_wr_write</text><rect x="0" y="0" width="17" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_master_start_tx()</tspan></tspan></text><rect x="0" y="0" width="17" height="6" class="state_border"></rect><circle cx="16.75" cy="5.75" class="state_resize_handle"></circle></g><g transform="translate(96, 64)"><rect x="0" y="0" width="17" height="6" class="state_body"></rect><line x1="0" y1="2" x2="17" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="17" y2="4" class="state_separator"></line><line x1="16" y1="6" x2="17" y2="5" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_wr_read</text><rect x="0" y="0" width="17" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_master_start_rx()</tspan></tspan></text><rect x="0" y="0" width="17" height="6" class="state_border"></rect><circle cx="16.75" cy="5.75" class="state_resize_handle"></circle></g><circle cx="104" cy="51" class="initial_state"></circle><g transform="translate(9, -12)"><rect x="0" y="0" width="116" height="134" class="state_body"></rect><line x1="0" y1="2" x2="116" y2="2" class="state_separator"></line><line x1="0" y1="6" x2="116" y2="6" class="state_separator"></line><line x1="115" y1="134" x2="116" y2="133" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_i2c_master</text><rect x="0" y="0" width="116" height="6" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">i2c_master_init()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">SIG_SYS_TICK_1ms</tspan>/ <tspan class="function">i2c_1ms_callback()</tspan></tspan></text><rect x="0" y="0" width="116" height="134" class="state_border"></rect><circle cx="115.75" cy="133.75" class="state_resize_handle"></circle></g><circle cx="42" cy="-15" class="initial_state"></circle><g transform="translate(15, 91)"><rect x="0" y="0" width="88" height="29" class="state_body"></rect><line x1="0" y1="2" x2="88" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="88" y2="4" class="state_separator"></line><line x1="87" y1="29" x2="88" y2="28" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_bus_scan</text><rect x="0" y="0" width="88" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">scan_init()</tspan></tspan></text><rect x="0" y="0" width="88" height="29" class="state_border"></rect><circle cx="87.75" cy="28.75" class="state_resize_handle"></circle></g><circle cx="23" cy="97" class="initial_state"></circle><g transform="translate(17, 101)"><rect x="0" y="0" width="18" height="15" class="state_body"></rect><line x1="0" y1="2" x2="18" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="18" y2="4" class="state_separator"></line><line x1="17" y1="15" x2="18" y2="14" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_scan_idle</text><rect x="0" y="0" width="18" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">chsm_recall</tspan></tspan></text><rect x="0" y="0" width="18" height="15" class="state_border state_border_highlight"></rect><circle cx="17.75" cy="14.75" class="state_resize_handle"></circle></g><g transform="translate(77, 104)"><rect x="0" y="0" width="18" height="12" class="state_body"></rect><line x1="0" y1="2" x2="18" y2="2" class="state_separator"></line><line x1="0" y1="6" x2="18" y2="6" class="state_separator"></line><line x1="17" y1="12" x2="18" y2="11" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_scan_write</text><rect x="0" y="0" width="18" height="6" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_scan_start_step()</tspan></tspan><tspan x="0.6" dy="2"></tspan></text><rect x="0" y="0" width="18" height="12" class="state_border"></rect><circle cx="17.75" cy="11.75" class="state_resize_handle"></circle></g><g transform="translate(73, 98)"><rect x="0" y="0" width="27" height="19" class="state_body"></rect><line x1="0" y1="2" x2="27" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="27" y2="4" class="state_separator"></line><line x1="26" y1="19" x2="27" y2="18" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_scan_busy</text><rect x="0" y="0" width="27" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">store_transaction_info()</tspan></tspan></text><rect x="0" y="0" width="27" height="19" class="state_border"></rect><circle cx="26.75" cy="18.75" class="state_resize_handle"></circle></g><circle cx="19" cy="-4" class="initial_state"></circle><g transform="translate(12, -1)"><rect x="0" y="0" width="24" height="7" class="state_body"></rect><line x1="0" y1="2" x2="24" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="24" y2="4" class="state_separator"></line><line x1="23" y1="7" x2="24" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_i2c_master_reset_slave_comm</text><rect x="0" y="0" width="24" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_master_reset_slave_comm()</tspan></tspan></text><rect x="0" y="0" width="24" height="7" class="state_border"></rect><circle cx="23.75" cy="6.75" class="state_resize_handle"></circle></g><g transform="translate(58, 77)"><rect x="0" y="0" width="24" height="11" class="state_body"></rect><line x1="0" y1="2" x2="24" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="24" y2="4" class="state_separator"></line><line x1="23" y1="11" x2="24" y2="10" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_reset_periph</text><rect x="0" y="0" width="24" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">i2c_master_reset_periph()</tspan></tspan></text><rect x="0" y="0" width="24" height="11" class="state_border"></rect><circle cx="23.75" cy="10.75" class="state_resize_handle"></circle></g></g>
-			</svg>
-		
+        <svg height="100%" width="100%"><g display="none"><path id="arrow" d="M 0 0 L 0.9 -0.4 L 0.9 0.4 Z" class="arrow_template"/></g><g id="drawing" transform="translate(124, 78) scale(8, 8)"><g><path d="M 31 28 L 42 28 L 42 28 L 93 28" class="transition_line"/><use href="#arrow" transform="translate(93 28) rotate(180)" class="transition_arrow"/><text x="35.5" y="27.6" class="transition_label">SIG_I2C_W_TRANSACTION</text></g><g><path d="M 93 30 L 42 30 L 42 30 L 31 30" class="transition_line"/><use href="#arrow" transform="translate(31 30)" class="transition_arrow"/><text x="41" y="29.6" class="transition_label">SIG_I2C_WRITE_SUCCESS/ i2c_master_send_success_response()</text></g><g><path d="M 31 37 L 42 37 L 42 37 L 93 37" class="transition_line"/><use href="#arrow" transform="translate(93 37) rotate(180)" class="transition_arrow"/><text x="35.5" y="36.6" class="transition_label">SIG_I2C_R_TRANSACTION</text></g><g><path d="M 93 39 L 42 39 L 42 39 L 31 39" class="transition_line"/><use href="#arrow" transform="translate(31 39)" class="transition_arrow"/><text x="41" y="38.6" class="transition_label">SIG_I2C_READ_SUCCESS/ i2c_master_send_success_response()</text></g><g><path d="M 31 46 L 42 46 L 42 46 L 93 46" class="transition_line"/><use href="#arrow" transform="translate(93 46) rotate(180)" class="transition_arrow"/><text x="35.5" y="45.6" class="transition_label">SIG_I2C_WR_TRANSACTION</text></g><g><path d="M 98 60 L 98 61 L 98 61 L 98 64" class="transition_line"/><use href="#arrow" transform="translate(98 64) rotate(-90)" class="transition_arrow"/><text x="98.5" y="62.2" class="transition_label">SIG_I2C_WRITE_SUCCESS</text></g><g><path d="M 96 67 L 41 67 L 41 67 L 31 67" class="transition_line"/><use href="#arrow" transform="translate(31 67)" class="transition_arrow"/><text x="41.5" y="66.6" class="transition_label">SIG_I2C_READ_SUCCESS/ i2c_master_send_success_response()</text></g><g><path d="M 91 16 L 37 16 L 37 16 L 31 16" class="transition_line"/><use href="#arrow" transform="translate(31 16)" class="transition_arrow"/><text x="61" y="15.6" class="transition_label">SIG_I2C_WRITE_FAIL/ i2c_master_send_fail_response()</text></g><g><path d="M 91 18 L 37 18 L 37 18 L 31 18" class="transition_line"/><use href="#arrow" transform="translate(31 18)" class="transition_arrow"/><text x="62" y="17.6" class="transition_label">SIG_I2C_READ_FAIL/ i2c_master_send_fail_response()</text></g><g><path d="M 104 51 L 104 51 L 104 54" class="transition_line"/><use href="#arrow" transform="translate(104 54) rotate(-90)" class="transition_arrow"/><text x="104.5" y="52.099999999999994" class="transition_label"></text></g><g><path d="M 42 -15 L 42 -15 L 42 -12" class="transition_line"/><use href="#arrow" transform="translate(42 -12) rotate(-90)" class="transition_arrow"/><text x="42.5" y="-14.9" class="transition_label"></text></g><g><path d="M 16 80 L 16 87 L 16 87 L 16 91" class="transition_line"/><use href="#arrow" transform="translate(16 91) rotate(-90)" class="transition_arrow"/><text x="16.5" y="83.19999999999999" class="transition_label">SIG_I2C_BUS_SCAN</text></g><g><path d="M 23 97 L 23 97 L 23 101" class="transition_line"/><use href="#arrow" transform="translate(23 101) rotate(-90)" class="transition_arrow"/><text x="23.5" y="99.1" class="transition_label"></text></g><g><path d="M 35 110 L 46 110 L 46 110 L 77 110" class="transition_line"/><use href="#arrow" transform="translate(77 110) rotate(180)" class="transition_arrow"/><text x="35.5" y="109.6" class="transition_label">SIG_I2C_W_TRANSACTION</text></g><g><path d="M 29 101 L 29 89 L 29 89 L 29 80" class="transition_line"/><use href="#arrow" transform="translate(29 80) rotate(90)" class="transition_arrow"/><text x="29.5" y="88.6" class="transition_label">SIG_I2C_ADDRS_RELEASE</text></g><g><path d="M 73 107 L 51 107 L 51 107 L 35 107" class="transition_line"/><use href="#arrow" transform="translate(35 107)" class="transition_arrow"/><text x="46.5" y="106.6" class="transition_label">SIG_I2C_WRITE_FAIL/ i2c_master_inc_dev_addr()</text></g><g><path d="M 77 113 L 53 113 L 53 113 L 35 113" class="transition_line"/><use href="#arrow" transform="translate(35 113)" class="transition_arrow"/><text x="38.5" y="112.6" class="transition_label">SIG_I2C_WRITE_SUCCESS/ i2c_master_inc_success_dev_addr()</text></g><g><path d="M 35 102 L 41 102 L 41 104 L 35 104" class="transition_line"/><use href="#arrow" transform="translate(35 104)" class="transition_arrow"/><text x="35.5" y="101.6" class="transition_label">[i2c_master_device_addr_max_cnt()]</text></g><g><path d="M 91 13 L 54 13 L 54 13 L 31 13" class="transition_line"/><use href="#arrow" transform="translate(31 13)" class="transition_arrow"/><text x="60" y="12.6" class="transition_label">SIG_I2C_QUEUE_OVERFLOW/ i2c_master_clear_queue()</text></g><g><path d="M 91 11 L 54 11 L 54 11 L 31 11" class="transition_line"/><use href="#arrow" transform="translate(31 11)" class="transition_arrow"/><text x="52.5" y="10.6" class="transition_label">SIG_I2C_DEFER_QUEUE_OVERFLOW/ i2c_master_clear_defer_queue()</text></g><g><path d="M 91 21 L 54 21 L 54 21 L 31 21" class="transition_line"/><use href="#arrow" transform="translate(31 21)" class="transition_arrow"/><text x="65" y="20.6" class="transition_label">[i2c_master_fault_cnt(I2C_MASTER_FAUL_CNT)]</text></g><g><path d="M 19 -4 L 19 -3 L 11 -3 L 11 8 L 15 8 L 15 10" class="transition_line"/><use href="#arrow" transform="translate(15 10) rotate(-90)" class="transition_arrow"/><text x="11.5" y="0.6" class="transition_label"></text></g><g transform="translate(-10, 10)"><rect x="0" y="0" width="41" height="70" class="state_body"/><line x1="0" y1="2" x2="41" y2="2" class="state_separator"/><line x1="0" y1="10" x2="41" y2="10" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_idle</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">init/ clear_transaction_info()</tspan><tspan x="0.6" dy="2">entry/ chsm_recall</tspan><tspan x="0.6" dy="2">SIG_I2C_RESET_SLAVE_COMM/ i2c_master_reset_slave_comm()</tspan><tspan x="0.6" dy="2">SIG_I2C_RESET_PERIPH/ i2c_master_reset_periph()</tspan></text></g><g transform="translate(91, 7)"><rect x="0" y="0" width="32" height="67" class="state_body"/><line x1="0" y1="2" x2="32" y2="2" class="state_separator"/><line x1="0" y1="12" x2="32" y2="12" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_busy</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ store_transaction_info()</tspan><tspan x="0.6" dy="2">exit/ i2c_master_stop()</tspan><tspan x="0.6" dy="2">SIG_I2C_W_TRANSACTION/ chsm_defer</tspan><tspan x="0.6" dy="2">SIG_I2C_R_TRANSACTION/ chsm_defer</tspan><tspan x="0.6" dy="2">SIG_I2C_WR_TRANSACTION/ chsm_defer</tspan></text></g><g transform="translate(93, 26)"><rect x="0" y="0" width="23" height="7" class="state_body"/><line x1="0" y1="2" x2="23" y2="2" class="state_separator"/><line x1="0" y1="4" x2="23" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_write</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ i2c_master_start_tx()</tspan></text></g><g transform="translate(93, 35)"><rect x="0" y="0" width="23" height="7" class="state_body"/><line x1="0" y1="2" x2="23" y2="2" class="state_separator"/><line x1="0" y1="4" x2="23" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_read</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ i2c_master_start_rx()</tspan></text></g><g transform="translate(93, 44)"><rect x="0" y="0" width="28" height="28" class="state_body"/><line x1="0" y1="2" x2="28" y2="2" class="state_separator"/><line x1="0" y1="4" x2="28" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_write_read</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"></tspan></text></g><g transform="translate(96, 54)"><rect x="0" y="0" width="17" height="6" class="state_body"/><line x1="0" y1="2" x2="17" y2="2" class="state_separator"/><line x1="0" y1="4" x2="17" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_wr_write</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ i2c_master_start_tx()</tspan></text></g><g transform="translate(96, 64)"><rect x="0" y="0" width="17" height="6" class="state_body"/><line x1="0" y1="2" x2="17" y2="2" class="state_separator"/><line x1="0" y1="4" x2="17" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_wr_read</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ i2c_master_start_rx()</tspan></text></g><circle cx="104" cy="51" class="initial_state"/><g transform="translate(-13, -12)"><rect x="0" y="0" width="138" height="134" class="state_body"/><line x1="0" y1="2" x2="138" y2="2" class="state_separator"/><line x1="0" y1="6" x2="138" y2="6" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_i2c_master</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">init/ i2c_master_init()</tspan><tspan x="0.6" dy="2">SIG_SYS_TICK_1ms/ i2c_1ms_callback()</tspan></text></g><circle cx="42" cy="-15" class="initial_state"/><g transform="translate(15, 91)"><rect x="0" y="0" width="88" height="29" class="state_body"/><line x1="0" y1="2" x2="88" y2="2" class="state_separator"/><line x1="0" y1="4" x2="88" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_bus_scan</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ scan_init()</tspan></text></g><circle cx="23" cy="97" class="initial_state"/><g transform="translate(17, 101)"><rect x="0" y="0" width="18" height="15" class="state_body"/><line x1="0" y1="2" x2="18" y2="2" class="state_separator"/><line x1="0" y1="4" x2="18" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_scan_idle</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ chsm_recall</tspan></text></g><g transform="translate(77, 104)"><rect x="0" y="0" width="18" height="12" class="state_body"/><line x1="0" y1="2" x2="18" y2="2" class="state_separator"/><line x1="0" y1="6" x2="18" y2="6" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_scan_write</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ i2c_scan_start_step()</tspan><tspan x="0.6" dy="2"></tspan></text></g><g transform="translate(73, 98)"><rect x="0" y="0" width="27" height="19" class="state_body"/><line x1="0" y1="2" x2="27" y2="2" class="state_separator"/><line x1="0" y1="4" x2="27" y2="4" class="state_separator"/><text x="0.6" y="1.6" class="state_title">s_scan_busy</text><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2">entry/ store_transaction_info()</tspan></text></g><circle cx="19" cy="-4" class="initial_state"/></g></svg>
     </main>
     <script>
         
@@ -356,17 +418,19 @@ svg.addEventListener('wheel', event => {
         },
         "state_0": {
             "pos": [
-                12,
+                -10,
                 10
             ],
             "size": [
-                19,
+                41,
                 70
             ],
             "title": "s_idle",
             "text": [
                 "init/ clear_transaction_info()",
-                "entry/ chsm_recall"
+                "entry/ chsm_recall",
+                "SIG_I2C_RESET_SLAVE_COMM/ i2c_master_reset_slave_comm()",
+                "SIG_I2C_RESET_PERIPH/ i2c_master_reset_periph()"
             ],
             "connectors": [
                 "conn_2",
@@ -382,10 +446,6 @@ svg.addEventListener('wheel', event => {
                 "conn_39",
                 "conn_41",
                 "conn_43",
-                "conn_45",
-                "conn_46",
-                "conn_48",
-                "conn_51",
                 "conn_1"
             ],
             "parent": "state_7",
@@ -555,11 +615,11 @@ svg.addEventListener('wheel', event => {
         },
         "state_7": {
             "pos": [
-                9,
+                -13,
                 -12
             ],
             "size": [
-                116,
+                138,
                 134
             ],
             "title": "s_i2c_master",
@@ -575,9 +635,7 @@ svg.addEventListener('wheel', event => {
                 "state_0",
                 "state_1",
                 "state_8",
-                "istate_0",
-                "state_12",
-                "state_13"
+                "istate_0"
             ],
             "type": "normal"
         },
@@ -737,48 +795,6 @@ svg.addEventListener('wheel', event => {
             "parent": "state_7",
             "children": [],
             "type": "initial"
-        },
-        "state_12": {
-            "pos": [
-                12,
-                -1
-            ],
-            "size": [
-                24,
-                7
-            ],
-            "title": "s_i2c_master_reset_slave_comm",
-            "text": [
-                "entry/ i2c_master_reset_slave_comm()"
-            ],
-            "connectors": [
-                "conn_44",
-                "conn_47"
-            ],
-            "parent": "state_7",
-            "children": [],
-            "type": "normal"
-        },
-        "state_13": {
-            "pos": [
-                58,
-                77
-            ],
-            "size": [
-                24,
-                11
-            ],
-            "title": "s_reset_periph",
-            "text": [
-                "entry/ i2c_master_reset_periph()"
-            ],
-            "connectors": [
-                "conn_49",
-                "conn_50"
-            ],
-            "parent": "state_7",
-            "children": [],
-            "type": "normal"
         }
     },
     "connectors": {
@@ -931,14 +947,14 @@ svg.addEventListener('wheel', event => {
         },
         "conn_23": {
             "parent": "state_7",
-            "offset": 33,
+            "offset": 55,
             "side": "top",
             "dir": "in",
             "transition": "trans_11"
         },
         "conn_26": {
             "parent": "state_0",
-            "offset": 4,
+            "offset": 26,
             "side": "bottom",
             "dir": "out",
             "transition": "trans_13"
@@ -987,7 +1003,7 @@ svg.addEventListener('wheel', event => {
         },
         "conn_29": {
             "parent": "state_0",
-            "offset": 17,
+            "offset": 39,
             "side": "bottom",
             "dir": "in",
             "transition": "trans_14"
@@ -1085,66 +1101,10 @@ svg.addEventListener('wheel', event => {
         },
         "conn_1": {
             "parent": "state_0",
-            "offset": 3,
+            "offset": 25,
             "side": "top",
             "dir": "in",
             "transition": "trans_0"
-        },
-        "conn_44": {
-            "parent": "state_12",
-            "offset": 7,
-            "side": "bottom",
-            "dir": "out",
-            "transition": "trans_22"
-        },
-        "conn_45": {
-            "parent": "state_0",
-            "offset": 7,
-            "side": "top",
-            "dir": "in",
-            "transition": "trans_22"
-        },
-        "conn_46": {
-            "parent": "state_0",
-            "offset": 15,
-            "side": "top",
-            "dir": "out",
-            "transition": "trans_23"
-        },
-        "conn_47": {
-            "parent": "state_12",
-            "offset": 15,
-            "side": "bottom",
-            "dir": "in",
-            "transition": "trans_23"
-        },
-        "conn_48": {
-            "parent": "state_0",
-            "offset": 61,
-            "side": "right",
-            "dir": "out",
-            "transition": "trans_24"
-        },
-        "conn_49": {
-            "parent": "state_13",
-            "offset": 6,
-            "side": "top",
-            "dir": "in",
-            "transition": "trans_24"
-        },
-        "conn_50": {
-            "parent": "state_13",
-            "offset": 3,
-            "side": "top",
-            "dir": "out",
-            "transition": "trans_25"
-        },
-        "conn_51": {
-            "parent": "state_0",
-            "offset": 64,
-            "side": "right",
-            "dir": "in",
-            "transition": "trans_25"
         }
     },
     "transitions": {
@@ -1847,126 +1807,6 @@ svg.addEventListener('wheel', event => {
                 11.5,
                 0.6
             ]
-        },
-        "trans_22": {
-            "start": "conn_44",
-            "end": "conn_45",
-            "vertices": [
-                [
-                    19,
-                    6
-                ],
-                [
-                    19,
-                    9
-                ],
-                [
-                    19,
-                    9
-                ],
-                [
-                    19,
-                    10
-                ]
-            ],
-            "label": "",
-            "label_offset": [
-                0.5,
-                2.5999999999999996
-            ],
-            "label_anchor": 0,
-            "label_pos": [
-                19.5,
-                8.6
-            ]
-        },
-        "trans_23": {
-            "start": "conn_46",
-            "end": "conn_47",
-            "vertices": [
-                [
-                    27,
-                    10
-                ],
-                [
-                    27,
-                    8
-                ],
-                [
-                    27,
-                    8
-                ],
-                [
-                    27,
-                    6
-                ]
-            ],
-            "label": "SIG_I2C_RESET_SLAVE_COMM",
-            "label_offset": [
-                0.5,
-                -2.4000000000000004
-            ],
-            "label_anchor": 0,
-            "label_pos": [
-                27.5,
-                7.6
-            ]
-        },
-        "trans_24": {
-            "start": "conn_48",
-            "end": "conn_49",
-            "vertices": [
-                [
-                    31,
-                    71
-                ],
-                [
-                    64,
-                    71
-                ],
-                [
-                    64,
-                    77
-                ]
-            ],
-            "label": "SIG_I2C_RESET_PERIPH",
-            "label_offset": [
-                1.5,
-                -0.4000000000000057
-            ],
-            "label_anchor": 0,
-            "label_pos": [
-                32.5,
-                70.6
-            ]
-        },
-        "trans_25": {
-            "start": "conn_50",
-            "end": "conn_51",
-            "vertices": [
-                [
-                    61,
-                    77
-                ],
-                [
-                    61,
-                    74
-                ],
-                [
-                    31,
-                    74
-                ]
-            ],
-            "label": "",
-            "label_offset": [
-                -15,
-                -0.4000000000000057
-            ],
-            "label_anchor": 1,
-            "label_pos": [
-                46,
-                73.6
-            ]
         }
     },
     "notes": {
@@ -2007,7 +1847,11 @@ svg.addEventListener('wheel', event => {
             78
         ],
         "scale": 8
-    }
+    },
+    "code": {},
+    "variables": "",
+    "kind": "",
+    "tests": []
 }
         </pre>
     </details>

@@ -32,14 +32,14 @@ Types
 .. code-block:: c
 
    typedef struct cpool_tst {
-   #ifndef CHSM_CFG_LITE
-       void* (*new)(struct cpool_tst *);
-       bool  (*gc)(struct cpool_tst *, const cevent_tst *);
-   #endif
        uint8_t         *pool;
        uint16_t         esize;     /* bytes per block */
        uint16_t         ecnt;      /* total block count */
        atomic_uint16_t  head;      /* offset to first free block */
+   #ifndef CHSM_CFG_LITE
+       void* (*new)(struct cpool_tst *);
+       bool  (*gc)(struct cpool_tst *, const cevent_tst *);
+   #endif
    } cpool_tst;
 
 Constants
@@ -52,7 +52,7 @@ Constants
    * - Name
      - Description
    * - ``CPOOL_TERMINATOR`` (0xFFFF)
-     - End-of-chain marker in the free list.
+     - End-of-chain marker in the free list (inside ``cpool.c``).
 
 Functions
 =========
@@ -70,8 +70,9 @@ Functions
 Initialise the pool and thread the free list through ``buff``.
 
 :param self: Pool instance.
-:param buff: Pre-allocated buffer (``event_size × event_count`` bytes).
-:param event_size: Size of each event block.
+:param buff: Pre-allocated buffer (``event_size × event_count`` bytes, less than
+             64 KB), aligned for the events.
+:param event_size: Size of each event block, at least 2 bytes.
 :param event_count: Number of blocks.
 
 After initialisation the free list is:
@@ -125,7 +126,9 @@ Return an event block to the pool.
 4. ``CAS(&self->head, old_head, block_offset)``
    — on failure, retry from step 2.
 
-**Thread safety:** ISR-safe.
+**Thread safety:** ISR-safe, if the events of this pool are taken only in
+interrupts.  An interrupt that gives a block back may otherwise disturb a
+``cpool_new`` of the main loop.
 
 Dispatch Macros
 ================
@@ -157,7 +160,7 @@ Sizing Guidelines
 
    /* Example: up to 12 simultaneous ADC events */
    #define ADC_POOL_SIZE   12
-   static uint8_t adc_pool_buf[sizeof(adc_event_tst) * ADC_POOL_SIZE];
+   static _Alignas(adc_event_tst) uint8_t adc_pool_buf[sizeof(adc_event_tst) * ADC_POOL_SIZE];
    static cpool_tst adc_pool;
 
    cpool_init(&adc_pool, adc_pool_buf,

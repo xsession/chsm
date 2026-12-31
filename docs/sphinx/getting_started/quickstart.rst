@@ -4,96 +4,69 @@
 Quick Start
 ===========
 
-This guide walks through creating a simple two-state machine and generating
-C code from it.
+A machine with two states, from the drawing to its C code.
 
-Step 1 — Launch the Editor
-===========================
+Step 1 — Start the Editor
+=========================
 
 .. code-block:: bash
 
    chsm
 
-A browser window opens with an empty canvas.
+The browser shows an empty drawing.
 
-Step 2 — Open a Header File
-=============================
+Step 2 — Draw the States
+========================
 
-Click **Open** in the sidebar and select an existing ``.h`` file that declares
-your state machine's top-level handler, for example:
-
-.. code-block:: c
-
-   /* my_module.h */
-   #ifndef MY_MODULE_H
-   #define MY_MODULE_H
-
-   #include "crf.h"
-
-   typedef struct my_module_tst {
-       chsm_tst super;
-       /* module-specific fields */
-   } my_module_tst;
-
-   chsm_result_ten my_module_top(chsm_tst *self, const cevent_tst *e_pst);
-
-   #endif
-
-The editor parses the header and creates a canvas with the ``__top__`` state.
-
-Step 3 — Draw States
-=====================
-
-* **Add a state:** press ``s`` where the mouse is, or use *+ State* of the linear view.
+* **Add a state:** press ``s`` where the mouse is, or use *+ State* of the linear view. Make ``off`` and ``on``.
 * **Rename a state:** select it and write its name in the panel, or press ``F2`` in the linear view.
-* **Add an initial transition:** the linear view makes one with the first state. In the
-  drawing: ``i`` for the initial state, ``t`` for its transition.
+* **Say where it begins:** select ``off`` and press **Begin here** in the panel. By hand: ``i`` for the initial state, ``t`` for its
+  transition.
 
-Step 4 — Add Transitions
-==========================
+Step 3 — Add Transitions
+========================
 
-1. Press ``t`` and click the border of the source state; each click on the paper is a corner.
-2. Click the border of the target state.
-3. Select the transition and set its label using the pattern:
+1. Press ``t`` and click the border of the first state; each click on the paper is a corner.
+2. Click the border of the other state.
+3. Select the transition and write its label:
 
    ::
 
-      signal [guard()] / action()
+      SIGNAL [guard()]/ action()
 
-   Examples: ``SIG_TICK / increment()``, ``SIG_DONE [is_ready()]``.
+   Examples: ``SWITCH/ lamp_on()``, ``TICK [is_over()]/ lamp_off()``.
+
+Step 4 — Check and Simulate
+===========================
+
+The tab **Check** lists what is wrong. In the tab **Simulate**, press **Start** and send events.
 
 Step 5 — Generate Code
-========================
+======================
 
-Open the tab **Code**, choose a language and write the files. With CRF two files are produced:
+**Save** the drawing as ``lamp.html``. In the tab **Code**, choose *C* and **Simple**, and press **Write the files**. The same on the
+command line:
 
-* ``src/<module>.c`` — State handler functions with switch-case dispatch.
-* ``inc/<module>_functions.h`` — Prototypes for user action / guard functions.
+.. code-block:: bash
 
-Step 6 — Integrate with CRF
-=============================
+   chsm generate lamp.html -t c
+
+``lamp.h`` and ``lamp.c`` are written anew every time; ``lamp_functions.c`` is written once and then yours.
+
+Step 6 — Use It
+===============
 
 .. code-block:: c
 
-   #include "crf.h"
-   #include "my_module.h"
+   #include "lamp.h"
 
-   /* Event queue storage */
-   static const cevent_tst *my_module_events[8];
+   static lamp_t lamp;
 
-   /* Instantiate the state machine */
-   my_module_tst my_module_st;
-
-   /* All HSMs in the application */
-   chsm_tst *hsm_list[] = {(chsm_tst *)&my_module_st, NULL};
-
-   /* Construct and initialise */
-   chsm_ctor((chsm_tst *)&my_module_st, my_module_top,
-             my_module_events, 8, 0);
-   crf_init(&crf, hsm_list, NULL, 0);
-   chsm_init((chsm_tst *)&my_module_st);
-
-   /* Main loop */
-   while (1) {
-       crf_step(&crf);
+   int main(void)
+   {
+       lamp_init(&lamp);                    /* takes the initial transition */
+       lamp_dispatch(&lamp, LAMP_SWITCH);   /* handles one event to its end */
+       return 0;
    }
+
+For a machine with a queue, choose **CRF-based** instead; :ref:`memory_management` shows its main program.

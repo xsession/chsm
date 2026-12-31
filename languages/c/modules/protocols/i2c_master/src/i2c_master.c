@@ -32,8 +32,6 @@ static chsm_result_ten s_wr_write(chsm_tst *self, const cevent_tst *e_pst);
 static chsm_result_ten s_wr_read(chsm_tst *self, const cevent_tst *e_pst);
 static chsm_result_ten s_scan_idle(chsm_tst *self, const cevent_tst *e_pst);
 static chsm_result_ten s_scan_write(chsm_tst *self, const cevent_tst *e_pst);
-static chsm_result_ten s_i2c_master_reset_slave_comm(chsm_tst *self, const cevent_tst *e_pst);
-static chsm_result_ten s_reset_periph(chsm_tst *self, const cevent_tst *e_pst);
 
 static chsm_result_ten s_idle(chsm_tst *self, const cevent_tst *e_pst)
 {
@@ -60,14 +58,14 @@ static chsm_result_ten s_idle(chsm_tst *self, const cevent_tst *e_pst)
             i2c_master_debug_log_func(self, e_pst, "SIG_I2C_RESET_PERIPH", __func__);
 #endif
             i2c_master_reset_periph(self, e_pst);
-            return chsm_transition(self, s_reset_periph);
+            break;
 
         case SIG_I2C_RESET_SLAVE_COMM:
 #ifndef CHSM_CFG_NO_DEBUG
             i2c_master_debug_log_func(self, e_pst, "SIG_I2C_RESET_SLAVE_COMM", __func__);
 #endif
             i2c_master_reset_slave_comm(self, e_pst);
-            return chsm_transition(self, s_i2c_master_reset_slave_comm);
+            break;
 
         case SIG_I2C_W_TRANSACTION:
 #ifndef CHSM_CFG_NO_DEBUG
@@ -526,36 +524,6 @@ static chsm_result_ten s_scan_write(chsm_tst *self, const cevent_tst *e_pst)
             chsm_recall(self, e_pst);
             return chsm_transition(self, s_scan_idle);
 
-        case SIG_SYS_TICK_1ms:
-#ifndef CHSM_CFG_NO_DEBUG
-            i2c_master_debug_log_func(self, e_pst, "SIG_SYS_TICK_1ms", __func__);
-#endif
-            i2c_1ms_callback(self, e_pst);
-            break;
-    }
-
-    return chsm_ignored(self);
-}
-
-static chsm_result_ten s_i2c_master_reset_slave_comm(chsm_tst *self, const cevent_tst *e_pst)
-{
-    switch(e_pst->sig)
-    {
-        case SIG_SYS_TICK_1ms:
-#ifndef CHSM_CFG_NO_DEBUG
-            i2c_master_debug_log_func(self, e_pst, "SIG_SYS_TICK_1ms", __func__);
-#endif
-            i2c_1ms_callback(self, e_pst);
-            break;
-    }
-
-    return chsm_ignored(self);
-}
-
-static chsm_result_ten s_reset_periph(chsm_tst *self, const cevent_tst *e_pst)
-{
-    switch(e_pst->sig)
-    {
         case SIG_SYS_TICK_1ms:
 #ifndef CHSM_CFG_NO_DEBUG
             i2c_master_debug_log_func(self, e_pst, "SIG_SYS_TICK_1ms", __func__);

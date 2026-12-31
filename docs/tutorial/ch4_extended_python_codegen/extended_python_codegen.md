@@ -14,42 +14,19 @@ To achieve this, we add a guard to the transition:
 
 ![t3](pic/t3.png)
 
-Now, If you just press the `Code gen` button you'll be rewarded with this ... thing in the console:
+Now, if you generate the code, you'll be rewarded with this message:
 
-``` python
-Traceback (most recent call last):
-  File "d:\repo\HW\mp\python\lib\site-packages\eel\__init__.py", line 281, in _process_message
-    return_val = _exposed_functions[message['name']](*message['args'])
-  File "chsm_backend.py", line 421, in genereate_code
-    project.generate_code()
-  File "chsm_backend.py", line 354, in generate_code
-    self._run_jobs()
-  File "chsm_backend.py", line 348, in _run_jobs
-    self._run_job(job)
-  File "chsm_backend.py", line 343, in _run_job
-    output_file.write(template.render(data=data))
-  File "d:\repo\HW\mp\python\lib\site-packages\jinja2\environment.py", line 1301, in render
-    self.environment.handle_exception()
-  File "d:\repo\HW\mp\python\lib\site-packages\jinja2\environment.py", line 936, in handle_exception
-    raise rewrite_traceback_stack(source=source)
-  File "D:\repo\GITHUB\chsm\doc\ch4_extended_python_codegen\project\.chsm\python_template.jinja", line 19, in top-level template code
-    {% for func in signal.guards[""].funcs %}
-  File "d:\repo\HW\mp\python\lib\site-packages\jinja2\environment.py", line 485, in getattr
-    return getattr(obj, attribute)
-jinja2.exceptions.UndefinedError: 'dict object' has no attribute ''
+``` text
+chsm: Python code gen: UndefinedError in python_template.jinja: 'dict object' has no attribute ''
 ```
 
-Isn't that just beautiful? It isn't really, but all information we need for figuring out the problem is there. Focus on these lines:
+It names the job, the kind of error and the template. The line to look for is the one that asks for the `""` key:
 
-``` python
-  ...
-  File "D:\repo\GITHUB\chsm\doc\ch4_extended_python_codegen\project\.chsm\python_template.jinja", line 19, in top-level template code
-    {% for func in signal.guards[""].funcs %}
-  ...
-  jinja2.exceptions.UndefinedError: 'dict object' has no attribute ''
+``` jinja
+{% for func in signal.guards[""].funcs %}
 ```
 
-It means, that there is no `""` key in the `signal.guards` dictionary somewhere. Let's take a look into the [IR](project/doc/tutorial.json) and find the descriptor for state `B`:
+It means, that there is no `""` key in the `signal.guards` dictionary somewhere. Let's take a look into the IR (`tutorial.json`) and find the descriptor for state `B`. At this point of the chapter it looks like this:
 
 ``` json
 "state_1": {
@@ -77,7 +54,7 @@ It means, that there is no `""` key in the `signal.guards` dictionary somewhere.
 
 The issue lies in the `state_1.signals.SPACE.guards` dictionary, which contains only the key `double_space()`. However, the template assumes that a `""` key will always be present.
 
-(I included this section mainly to show how template bugs can be resolved by simply checking the console. There’s also some IDE support for debugging Jinja templates, such as in VSCode.)
+(I included this section mainly to show how template bugs can be resolved by simply reading the message. There’s also some IDE support for debugging Jinja templates, such as in VSCode.)
 
 To resolve this, we can add an `if` statement around the signal code generator segment, like this:
 
@@ -92,7 +69,7 @@ To resolve this, we can add an `if` statement around the signal code generator s
 {% endif %}
 ```
 
-This ensures the code generator only attempts to process the `""` key if it exists in the `guards` dictionary. Now pressing the `Code gen` button will successfully generate code, but the `SPACE` event handler will be empty for state `B`. Not good.
+This ensures the code generator only attempts to process the `""` key if it exists in the `guards` dictionary. Now generating the code will succeed, but the `SPACE` event handler will be empty for state `B`. Not good.
 
 What we’ll need to do is iterate through all the guards in a signal and handle the `""` case separately. These are the components of the solution:
 
@@ -191,7 +168,7 @@ All is well, but that 0.5s threshold is hard coded into the guard method. We cou
 
 ![t4](pic/t4.png)
 
-Press the `Code gen` button and check the `state_machine.py` file. The `double_space` function call should now include `0.5` as a parameter. Since our template already handles function and guard parameters, no modifications were needed.  
+Generate the code and check the `state_machine.py` file. The `double_space` function call should now include `0.5` as a parameter. Since our template already handles function and guard parameters, no modifications were needed.  
 
 Next, let's update our `main.py` to accommodate this change:
 
@@ -287,7 +264,7 @@ We'll replace each occurrence with this updated block (adjusting the indentation
 
 ```jinja
 {% if guard.target_type == 'call' %}
-  self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_param %}, {{guard.target_param}} {% endif %})
+  self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_params %}, {{guard.target_params}}{% endif %})
 {% else %}
   self.state_func = self.state_{{guard.target_title}}
 {% endif %}
@@ -323,7 +300,7 @@ To make this feature genuinely useful, let’s add a few notes to the drawing:
 
 ![Adding notes to a drawing](pic/t7.png)
 
-You can add notes to a signal or function by clicking on its name (not the line) and then typing in the `Text` field. There's no need to press the `Apply` button; the notes will be saved automatically. (Unfortunatelly adding notes to state titles is not possible at the moment.)
+You can add a note to a signal or function by clicking on its name in the drawing (not on the line) and writing into the field *Comment* in the tab *Edit*. Notes are saved with the drawing. (Adding notes to state titles is not possible.)
 
 We aim to generate something like this:
 
@@ -353,7 +330,7 @@ class MyStateMachineInterface:
         """Return ture, if the spacebar was pressed twice within the time window given as parameter."""
         return False
 
-    def history(self):
+    def history(self, *args):
         """Return a state method."""
         return None
 ```
@@ -421,7 +398,7 @@ And the final touch is generating methods for function call states:
 
 ``` jinja
     {% for state in data.states.values() if state.type == 'call' %}
-    def {{state.title}}(self):
+    def {{state.title}}(self, *args):
         """Return a state method."""
         return None
     {% endfor %}

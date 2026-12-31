@@ -214,13 +214,21 @@ void i2c_master_reset_slave_comm(chsm_tst *_self, const cevent_tst *e_pst)
 {
     i2c_master_tst *self = (i2c_master_tst *)_self;
 
-    self->config_st.driver_pst->reset_slave_comm(self->config_st.driver_pst);
+    // Optional in the driver. It returns when it is done, so the master stays idle and serves the next request.
+    if (self->config_st.driver_pst->reset_slave_comm)
+    {
+        self->config_st.driver_pst->reset_slave_comm(self->config_st.driver_pst);
+    }
 }
 
 void i2c_master_reset_periph(chsm_tst *_self, const cevent_tst *e_pst)
 {
     i2c_master_tst *self = (i2c_master_tst *)_self;
 
-    self->config_st.driver_pst->reset_periph(self->config_st.driver_pst);
+    // Optional in the driver. It returns when it is done, so the master stays idle and serves the next request.
+    if (self->config_st.driver_pst->reset_periph)
+    {
+        self->config_st.driver_pst->reset_periph(self->config_st.driver_pst);
+    }
 }
 

@@ -590,6 +590,89 @@ TEST(i2c_master, addr_error_counter_increment)
 	printf("\n%s\n", __FUNCTION__);
 }
 
+static uint16_t slave_reset_cnt_u16;
+static uint16_t periph_reset_cnt_u16;
+
+static void count_slave_reset(i2c_driver_if_tst *self)
+{
+	(void)self;
+	slave_reset_cnt_u16++;
+}
+
+static void count_periph_reset(i2c_driver_if_tst *self)
+{
+	(void)self;
+	periph_reset_cnt_u16++;
+}
+
+/* Write one byte and check that it arrives. */
+static void expect_write_works(void)
+{
+	static uint8_t data_au8[1] = {0x5a};
+
+    i2c_mock_slave_device_tst dev_st = {
+        .address_u8 = 0x12,
+        .nack_idx_u16 = 1
+    };
+
+	i2c_transaction_tst t_st = {
+		.super.sig = SIG_I2C_W_TRANSACTION,
+		.target_q_pst = &q_st,
+		.write_cnt_u16 = 1,
+		.slave_addr_u16 = 0x12,
+		.write_data_pu8 = data_au8
+	};
+
+    drv_mock_st.slave_pst = &dev_st;
+	CRF_POST(&t_st, &i2c_master_st);
+	drv_tick(5);
+
+	const cevent_tst *e_pst = q_st.get(&q_st);
+
+	TEST_ASSERT_NOT_NULL(e_pst);
+	TEST_ASSERT_EQUAL(SIG_I2C_RESULT_SUCCESS, e_pst->sig);
+	TEST_ASSERT_EQUAL_HEX8(0x5a, dev_st.rx_data_au8[0]);
+}
+
+/* reset_then_write:
+ * After each of the two resets the master calls the driver once and serves the next transaction.
+ */
+TEST(i2c_master, reset_then_write)
+{
+	static const cevent_tst reset_slave_st = {.sig = SIG_I2C_RESET_SLAVE_COMM};
+	static const cevent_tst reset_periph_st = {.sig = SIG_I2C_RESET_PERIPH};
+
+	slave_reset_cnt_u16 = 0;
+	periph_reset_cnt_u16 = 0;
+	drv_mock_st.intf_st.reset_slave_comm = count_slave_reset;
+	drv_mock_st.intf_st.reset_periph = count_periph_reset;
+
+	CRF_POST(&reset_slave_st, &i2c_master_st);
+	drv_tick(1);
+	TEST_ASSERT_EQUAL(1, slave_reset_cnt_u16);
+	expect_write_works();
+
+	CRF_POST(&reset_periph_st, &i2c_master_st);
+	drv_tick(1);
+	TEST_ASSERT_EQUAL(1, periph_reset_cnt_u16);
+	TEST_ASSERT_EQUAL(1, slave_reset_cnt_u16);
+	expect_write_works();
+}
+
+/* reset_is_optional:
+ * A driver without the two functions is no problem.
+ */
+TEST(i2c_master, reset_is_optional)
+{
+	static const cevent_tst reset_slave_st = {.sig = SIG_I2C_RESET_SLAVE_COMM};
+	static const cevent_tst reset_periph_st = {.sig = SIG_I2C_RESET_PERIPH};
+
+	CRF_POST(&reset_slave_st, &i2c_master_st);
+	CRF_POST(&reset_periph_st, &i2c_master_st);
+	drv_tick(1);
+	expect_write_works();
+}
+
 TEST_GROUP_RUNNER(i2c_master)
 {
 	RUN_TEST_CASE(i2c_master, init);
@@ -607,6 +690,8 @@ TEST_GROUP_RUNNER(i2c_master)
 	RUN_TEST_CASE(i2c_master, check_bus_scan_result);
 	RUN_TEST_CASE(i2c_master, data_error_counter_increment);
 	RUN_TEST_CASE(i2c_master, addr_error_counter_increment);
+	RUN_TEST_CASE(i2c_master, reset_then_write);
+	RUN_TEST_CASE(i2c_master, reset_is_optional);
 	//RUN_TEST_CASE(i2c_master, init);
 	//RUN_TEST_CASE(i2c_master, init);
 	//RUN_TEST_CASE(i2c_master, init);

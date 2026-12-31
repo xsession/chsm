@@ -17,7 +17,8 @@
             "children": ["state_3", "state_5", "istate_1"],
             "title": "__top__",
             "type": "top",
-            "initial": "state_3"
+            "initial": "state_3",
+            "num": 10000
         },
         "state_0": {
             "signals": {
@@ -31,18 +32,14 @@
                             "target": "state_1",
                             "target_title": "B",
                             "lca": "state_3",
+                            "transition": "trans_1",
                             "target_type": "normal"
                         }
                     }
                 }
             },
             "sys_signals": {
-                "entry": {
-                    "funcs": [["print", "\"A\""]],
-                    "target": "",
-                    "target_title": "",
-                    "lca": ""
-                },
+                "entry": {"funcs": [["print", "\"A\""]], "target": "", "target_title": "", "lca": ""},
                 "exit": {},
                 "init": {}
             },
@@ -54,6 +51,7 @@
                     "target": "state_5",
                     "target_title": "E",
                     "lca": "__top__",
+                    "transition": "trans_5",
                     "target_type": "normal"
                 }
             },
@@ -84,18 +82,14 @@
                             "target": "state_2",
                             "target_title": "C",
                             "lca": "state_3",
+                            "transition": "trans_2",
                             "target_type": "normal"
                         }
                     }
                 }
             },
             "sys_signals": {
-                "entry": {
-                    "funcs": [["print", "\"B\""]],
-                    "target": "",
-                    "target_title": "",
-                    "lca": ""
-                },
+                "entry": {"funcs": [["print", "\"B\""]], "target": "", "target_title": "", "lca": ""},
                 "exit": {},
                 "init": {}
             },
@@ -107,6 +101,7 @@
                     "target": "state_5",
                     "target_title": "E",
                     "lca": "__top__",
+                    "transition": "trans_5",
                     "target_type": "normal"
                 }
             },
@@ -129,18 +124,14 @@
                             "target": "state_0",
                             "target_title": "A",
                             "lca": "state_3",
+                            "transition": "trans_4",
                             "target_type": "normal"
                         }
                     }
                 }
             },
             "sys_signals": {
-                "entry": {
-                    "funcs": [["print", "\"C\""]],
-                    "target": "",
-                    "target_title": "",
-                    "lca": ""
-                },
+                "entry": {"funcs": [["print", "\"C\""]], "target": "", "target_title": "", "lca": ""},
                 "exit": {},
                 "init": {}
             },
@@ -152,6 +143,7 @@
                     "target": "state_5",
                     "target_title": "E",
                     "lca": "__top__",
+                    "transition": "trans_5",
                     "target_type": "normal"
                 }
             },
@@ -174,6 +166,7 @@
                             "target": "state_4",
                             "target_title": "history",
                             "lca": "__top__",
+                            "transition": "trans_7",
                             "target_type": "call",
                             "target_params": ""
                         }
@@ -181,12 +174,7 @@
                 }
             },
             "sys_signals": {
-                "entry": {
-                    "funcs": [["print", "\"Timeout\""]],
-                    "target": "",
-                    "target_title": "",
-                    "lca": ""
-                },
+                "entry": {"funcs": [["print", "\"Timeout\""]], "target": "", "target_title": "", "lca": ""},
                 "exit": {},
                 "init": {}
             },
@@ -200,23 +188,20 @@
         },
         "state_4": {
             "signals": {},
-            "sys_signals": {
-                "entry": {},
-                "exit": {},
-                "init": {}
-            },
+            "sys_signals": {"entry": {}, "exit": {}, "init": {}},
             "guards": {},
             "parent": "__top__",
             "children": [],
             "title": "history",
             "type": "call",
             "params": "",
-            "parent_title": "__top__"
+            "parent_title": "__top__",
+            "num": 10005
         }
     },
     "user_funcs": ["reset_timer"],
     "user_guards": [],
-    "user_signals": ["SPACE", "ENTER"],
+    "user_signals": ["ENTER", "SPACE"],
     "user_inc_funcs": ["print", "save_history"],
     "user_inc_guards": ["double_space", "timeout"],
     "notes": {
@@ -231,7 +216,19 @@
         "reset_timer": "Save the actual time in an internal variable.",
         "save_history": "Save the actual state into an internal variable."
     },
-    "template_params": {
-        "class_name": "MyStateMachine"
-    }
+    "variables": "",
+    "choosers": ["history"],
+    "guards": ["double_space", "timeout"],
+    "functions": ["print", "reset_timer", "save_history"],
+    "arguments": {
+        "print": ["const char *p1"],
+        "reset_timer": [],
+        "save_history": ["int p1"],
+        "double_space": ["float p1"],
+        "timeout": ["int p1"],
+        "history": []
+    },
+    "code": {},
+    "version": "1.0.0",
+    "template_params": {"class_name": "MyStateMachine"}
 }

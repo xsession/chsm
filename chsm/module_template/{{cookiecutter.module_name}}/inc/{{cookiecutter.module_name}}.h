@@ -34,9 +34,16 @@ Requirements for the {{cookiecutter.module_name|upper}} module:
  * {{cookiecutter.module_name|upper}} SIGNALS
  */
 
+// Every module in a program needs a signal class of its own. 600 lets the draft compile; two drafts in one program
+// would share it. Before you use the driver, add SIG_CLASS_{{cookiecutter.module_name|upper}} to signal_classes_modules.h and write its name here,
+// or give another free number (at most 654) with -D{{cookiecutter.module_name|upper}}_SIG_CLASS=...
+#ifndef {{cookiecutter.module_name|upper}}_SIG_CLASS
+#define {{cookiecutter.module_name|upper}}_SIG_CLASS 600
+#endif
+
 typedef enum {{cookiecutter.module_name}}_signals_ten
 {
-    SIG_{{cookiecutter.module_name|upper}}_TEMP = SIGNAL_FROM_CLASS(SIG_CLASS_{{cookiecutter.module_name|upper}}),
+    SIG_{{cookiecutter.module_name|upper}}_TEMP = SIGNAL_FROM_CLASS({{cookiecutter.module_name|upper}}_SIG_CLASS),
     SIG_{{cookiecutter.module_name|upper}}_ONLINE,
     SIG_{{cookiecutter.module_name|upper}}_OFFLINE,
     SIG_{{cookiecutter.module_name|upper}}_READ
@@ -55,7 +62,7 @@ typedef enum {{cookiecutter.module_name}}_signals_ten
 typedef struct {{cookiecutter.module_name}}_temp_tst
 {
     cevent_tst          super;              // Signal and GC stuff
-    int32_t             temp_C_i32;         // Temperature
+    int32_t             temp_C_i32;         // Temperature in 0.001 °C
     uint16_t            id_u16;             // Sensor ID
 } {{cookiecutter.module_name}}_temp_tst;
 
@@ -84,7 +91,7 @@ struct {{cookiecutter.module_name}}_tst
     /* PUBLIC */
     chsm_tst            super;
     {{cookiecutter.module_name}}_cfg_tst        config_st;
-    int16_t             temp_C_i32;
+    int32_t             temp_C_i32;         // in 0.001 °C
     bool                valid_b;
     uint16_t            resolution_u16;
 

@@ -44,7 +44,7 @@ class {{data.template_params.class_name}}Interface:
     {% endfor %}
 
     {% for state in data.states.values() if state.type == 'call' %}
-    def {{state.title}}(self):
+    def {{state.title}}(self, *args):
         """Return a state method."""
         return None
     {% endfor %}
@@ -74,7 +74,7 @@ class {{data.template_params.class_name}}:
                     {% endfor %}
                     {% if guard.target %}
                         {% if guard.target_type == 'call' %}
-                self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_param%}, {{guard.target_param}} {% endif%})
+                self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_params %}, {{guard.target_params}}{% endif %})
                         {% else %}
                 self.state_func = self.state_{{guard.target_title}}
                         {% endif %}
@@ -85,7 +85,7 @@ class {{data.template_params.class_name}}:
                     {% endfor %}
                     {% if guard.target %}
                         {% if guard.target_type == 'call' %}
-            self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_param%}, {{guard.target_param}} {% endif%})
+            self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_params %}, {{guard.target_params}}{% endif %})
                         {% else %}
             self.state_func = self.state_{{guard.target_title}}
                         {% endif %}
@@ -101,7 +101,7 @@ class {{data.template_params.class_name}}:
             {% endfor %}
                 {% if guard.target %}
                     {% if guard.target_type == 'call' %}
-            self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_param%}, {{guard.target_param}} {% endif%})
+            self.state_func = self.user_obj.{{guard.target_title}}(event{% if guard.target_params %}, {{guard.target_params}}{% endif %})
                     {% else %}
             self.state_func = self.state_{{guard.target_title}}
                     {% endif %}

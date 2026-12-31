@@ -19,8 +19,8 @@ Overview
 ========
 
 ``cqueue_tst`` is a circular FIFO of ``cevent_tst`` pointers.  It supports
-multiple **interrupt-safe** producers (``put``, ``put_left``) and a
-single main-thread consumer (``get``, ``get_right``).
+several **interrupt-safe** producers (``put``) and a single main-thread
+consumer (``get``, ``get_right``, ``put_left``).
 
 The capacity **must** be a power of two; the implementation uses bitmask
 wrapping instead of modulo.
@@ -66,7 +66,7 @@ Initialise a queue.
 
 :param self: Queue instance.
 :param events: Pre-allocated pointer array of size ``max_event_count``.
-:param max_event_count: Capacity (must be power of 2).
+:param max_event_count: Capacity (a power of 2, or 0 for no queue).
 :returns: ``0`` on success.
 
 ``cqueue_put``
@@ -77,7 +77,7 @@ Initialise a queue.
    int32_t cqueue_put(cqueue_tst      *self,
                        const cevent_tst *e);
 
-Enqueue an event at the **right** (tail) end.
+Append an event at the **right** end (``head``).
 
 :returns: ``0`` on success, ``-1`` if the queue is full.
 
@@ -91,12 +91,12 @@ Enqueue an event at the **right** (tail) end.
    int32_t cqueue_put_left(cqueue_tst      *self,
                             const cevent_tst *e_pst);
 
-Insert an event at the **left** (head) end — used for high-priority or
+Insert an event at the **left** end (``tail``) — used for high-priority or
 recalled events.
 
 :returns: ``0`` on success, ``-1`` if the queue is full.
 
-**Thread safety:** ISR-safe.
+**Thread safety:** Main-thread only.
 
 ``cqueue_get``
 ---------------
@@ -105,7 +105,7 @@ recalled events.
 
    const cevent_tst* cqueue_get(cqueue_tst *self);
 
-Dequeue an event from the **left** (tail) end.
+Take the oldest event, at the **left** end (``tail``).
 
 :returns: Event pointer, or ``NULL`` if empty.
 
@@ -118,7 +118,7 @@ Dequeue an event from the **left** (tail) end.
 
    const cevent_tst* cqueue_get_right(cqueue_tst *self);
 
-Dequeue an event from the **right** (head) end — used by
+Take the newest event, at the **right** end (``head``) — used by
 ``chsm_recall`` to drain the defer queue.
 
 :returns: Event pointer, or ``NULL`` if empty.

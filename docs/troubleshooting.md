@@ -56,7 +56,7 @@ The messages CHSM really prints, and what to do. On the command line every failu
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| `variables, line 2: '...' is not like 'uint16_t count = 0;'` | a line of the variables is not a C declaration | one variable per line: type, name, optional value |
+| ``variables, line 2: '...' is not like `uint16_t count = 0;` `` | a line of the variables is not a C declaration | one variable per line: type, name, optional value |
 | `f() calls itself without an end` | a body loops for ever | correct the C in the drawing |
 | `f() has to return a state, not ...` | a function that chooses a state returned something else | return a state, like `LAMP_STATE_ON` |
 | `this simulation has ended; start it again` | the drawing changed, or the program was started anew | press **Start** |
@@ -80,6 +80,18 @@ The messages CHSM really prints, and what to do. On the command line every failu
 | my change in `lamp.c` is gone | `lamp.c` and `lamp.h` are generated | change the drawing or `lamp_functions.c` |
 | `on: a transition without a signal has no counterpart in QModel` | QModel cannot express a transition with only a guard | keep the machine as a drawing, or give the transition a signal |
 | CMake: `Say where the CRF library is: cmake -B build -DCRF_DIR=<chsm>/languages/c/c_rf` | a CRF-based module does not know where the library is | pass `-DCRF_DIR=` with the path of `languages/c/c_rf` |
+
+## The CRF library and the C modules
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| `undefined reference to 'atomic_fetch_add_u16'` | on a microcontroller the program supplies the two atomic functions | write them, see [Interrupts and threads](crf.md#interrupts-and-threads) |
+| `undefined reference to 'crf'` | the macros use a variable that the program defines | write `crf_tst crf;` in one of your files |
+| `CRF_NEW()` returns `NULL` | no pool has a free block that is large enough | more blocks, or larger ones; look for events that were lost in a full queue |
+| events are missing | the queue was full: look at `fault_cnt` of `event_q_st` | a longer queue (a power of two), or call `CRF_STEP()` more often |
+| nothing works after `CHSM_CFG_LITE` was set | the library was compiled without it, so the structs differ | give the setting to the library and to every file that includes its headers |
+| CMake: `include could not find requested file: cmake_utils` | the submodules are missing | `git submodule update --init languages/c/cmake_utils languages/c/unity` |
+| `'MY_SENSOR_REG_ID' undeclared` in a new driver | the draft was made by an older `chsm new`, which left the registers out | make it again, or [write them](c-modules.md#a-new-driver-for-a-sensor) |
 
 ## Live
 

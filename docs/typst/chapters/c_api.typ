@@ -20,13 +20,13 @@ Size: 4 bytes (with default `signal_t = uint16_t`).
 === `gc_info_tst`
 
 ```c
-typedef struct {
+typedef struct gc_info_tst {
     uint16_t ref_cnt : 12;   // 0 – 4095
     uint16_t pool_id :  4;   // 0 – 15
 } gc_info_tst;
 ```
 
-- *ref_cnt* — Incremented on queue insertion, decremented after dispatch. Zero triggers deallocation.
+- *ref_cnt* — Incremented when the event is put into a queue, decremented when it is taken out. If it is zero after the event was handled, the event is freed.
 - *pool_id* — Identifies the source pool. Pool 0 (`CEVENT_INVALID_POOL`) marks static events.
 
 === Signal Classes
@@ -66,8 +66,8 @@ Key fields:
   columns: (2fr, 1fr, 3fr),
   table.header([*Function*], [*Returns*], [*Description*]),
   [`cqueue_init(q, events, max)`], [`int32_t`], [Initialise queue. Returns 0.],
-  [`cqueue_put(q, e)`], [`int32_t`], [Enqueue right. ISR-safe. Returns −1 on overflow.],
-  [`cqueue_put_left(q, e)`], [`int32_t`], [Enqueue left (priority). ISR-safe.],
+  [`cqueue_put(q, e)`], [`int32_t`], [Enqueue right. ISR-safe. Returns −1 when the queue is full; the event is then lost.],
+  [`cqueue_put_left(q, e)`], [`int32_t`], [Enqueue left (priority). Main-thread only.],
   [`cqueue_get(q)`], [`cevent*`], [Dequeue left. Main-thread only. NULL if empty.],
   [`cqueue_get_right(q)`], [`cevent*`], [Dequeue right. Used by `chsm_recall`.],
 )
@@ -112,10 +112,9 @@ State machine instance. Embeds two queues (event + defer), a state handler point
   columns: (1fr, 2fr),
   table.header([*Value*], [*Meaning*]),
   [`C_RES_HANDLED`], [Event processed.],
-  [`C_RES_TRANS`], [State transition triggered.],
-  [`C_RES_PARENT`], [Delegate to parent state.],
-  [`C_RES_IGNORED`], [Event intentionally skipped.],
-  [`C_RES_GUARDS`], [Guard conditions — none true.],
+  [`C_RES_TRANS`], [A transition was taken.],
+  [`C_RES_IGNORED`], [The state does not handle the event.],
+  [`C_RES_PARENT`, `C_RES_GUARDS`], [Not used.],
 )
 
 === Functions
@@ -125,14 +124,14 @@ State machine instance. Embeds two queues (event + defer), a state handler point
   table.header([*Function*], [*Description*]),
   [`chsm_ctor(self, init, events, qlen, dlen)`], [Construct HSM with initial state and queue buffers.],
   [`chsm_init(self)`], [Send `C_SIG_INIT` and execute initial transition.],
-  [`chsm_dispatch(self, e)`], [Dispatch event to current state; propagate on `C_RES_PARENT`.],
-  [`chsm_defer(self, e)`], [Move event to defer queue.],
+  [`chsm_dispatch(self, e)`], [Call the current state handler at once, past the queue.],
+  [`chsm_defer(self, e)`], [Put the event into the defer queue.],
   [`chsm_recall(self, e)`], [Move all deferred events to front of event queue.],
 )
 
 === Inline Helpers
 
-- `chsm_transition(self, target)` — Record transition, return `C_RES_TRANS`.
+- `chsm_transition(self, target)` — Set the new state, return `C_RES_TRANS`.
 - `chsm_handled(self)` — Return `C_RES_HANDLED`.
 - `chsm_ignored(self)` — Return `C_RES_IGNORED`.
 
@@ -140,7 +139,7 @@ State machine instance. Embeds two queues (event + defer), a state handler point
 
 === `crf_tst`
 
-Top-level framework. Owns the HSM array and pool array. Provides the event loop.
+Top-level framework. Holds the machines and the pools, and provides the event loop. The macros use one instance named `crf`, which the program defines: `crf_tst crf;`.
 
 === Functions
 
@@ -148,11 +147,11 @@ Top-level framework. Owns the HSM array and pool array. Provides the event loop.
   columns: (2fr, 3fr),
   table.header([*Function*], [*Description*]),
   [`crf_init(self, hsms, pools, cnt)`], [Initialise framework with HSM and pool arrays.],
-  [`crf_new_event(self, size, sig)`], [Allocate event from matching pool. NULL on failure.],
-  [`crf_publish(self, e)`], [Post event to all registered HSMs.],
-  [`crf_post(self, e, q)`], [Post event to specific queue.],
+  [`crf_new_event(self, size, sig)`], [Allocate event from the first pool with large enough blocks and a free one. NULL on failure.],
+  [`crf_publish(self, e)`], [Does nothing: publish/subscribe is not written yet.],
+  [`crf_post(self, e, q)`], [Post event to specific queue. A full queue loses it without a sign.],
   [`crf_step(self)`], [Process one event per HSM. Returns true if work done.],
-  [`crf_gc(self, e)`], [Decrement ref_cnt; free to pool if zero.],
+  [`crf_gc(self, e)`], [Return an event to its pool, whatever its count is.],
 )
 
 === Convenience Macros
@@ -164,7 +163,7 @@ Top-level framework. Owns the HSM array and pool array. Provides the event loop.
   [`CRF_POST(e, q)`], [Post event to queue.],
   [`CRF_EMIT(e)`], [Send via active HSM's callback.],
   [`CRF_STEP()`], [Run one event cycle.],
-  [`CRF_GC(e)`], [Garbage-collect event.],
+  [`CRF_GC(e)`], [Return an event that was never put into a queue.],
   [`CRF_SIG_VAR(SIG, var, e)`], [Declare and cast event pointer.],
   [`CRF_POST_TO_SELF(e)`], [Post to own queue with priority.],
 )
@@ -178,7 +177,7 @@ Three compile-time flags control the runtime footprint:
   table.header([*Flag*], [*Effect*]),
   [`CHSM_CFG_LITE`], [Replace function-pointer dispatch with direct calls. Enables inlining.],
   [`CHSM_CFG_NO_FAULT_CNT`], [Remove `fault_cnt` from queues (−4 B each).],
-  [`CHSM_CFG_NO_DEBUG`], [Strip debug instrumentation (−20 B per module).],
+  [`CHSM_CFG_NO_DEBUG`], [Leave out the log of the CRF templates (only with `debug_prefix`; its buffer is 20 B).],
 )
 
-Define in `chsm_cfg.h` (included before all CRF headers) or pass as compiler flags.
+Pass them as compiler flags, or edit `chsm_cfg.h`. The first two change the size of the structs: the library and every file that includes its headers need the same settings.

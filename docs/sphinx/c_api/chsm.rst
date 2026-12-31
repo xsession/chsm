@@ -21,7 +21,9 @@ Types
 ``chsm_tst``
 -------------
 
-Opaque state-machine instance.  Application state machines embed this
+State-machine instance: ``event_q_st``, ``defer_q_st``, the current state
+``state_handler_pft``, ``send`` and ``next`` (a list of further machines that
+``crf_step`` serves as well).  Application state machines embed this
 struct as their first member:
 
 .. code-block:: c
@@ -56,7 +58,7 @@ User action (entry / exit) function pointer:
 ``chsm_result_ten``
 --------------------
 
-Return value from state handlers:
+Return value from state handlers. ``crf_step`` and ``chsm_dispatch`` do not look at it.
 
 .. list-table::
    :widths: 30 70
@@ -65,29 +67,17 @@ Return value from state handlers:
    * - Value
      - Meaning
    * - ``C_RES_HANDLED``
-     - Event processed by this state.
+     - Event processed by this state (``chsm_handled``).
    * - ``C_RES_TRANS``
-     - Event triggers a state transition.
-   * - ``C_RES_PARENT``
-     - Delegate to parent state handler.
+     - A state transition was taken (``chsm_transition``).
    * - ``C_RES_IGNORED``
-     - Event intentionally ignored.
-   * - ``C_RES_GUARDS``
-     - Guard condition(s) evaluated — none true.
+     - The state does not handle the event (``chsm_ignored``).
+   * - ``C_RES_PARENT``, ``C_RES_GUARDS``
+     - Not used by the library or the generated code.
 
-``chsm_call_ctx_st``
----------------------
-
-Internal call context used during event dispatch.  Not normally accessed
-by application code.
-
-.. code-block:: c
-
-   typedef struct {
-       chsm_user_func_tpft exit_stack_apft[CHSM_MAX_NESTING_LEVEL];
-       chsm_user_func_tpft *exit_ppft;
-       chsm_state_tpft      start_pft;
-   } chsm_call_ctx_st;
+The library knows nothing of nested states: the generator gives every leaf state the events of its ancestors and writes out the exit
+and entry actions of each transition. ``CHSM_MAX_NESTING_LEVEL`` and ``struct chsm_call_ctx_st`` are left from an earlier design and
+have no effect.
 
 Constants
 =========
@@ -98,8 +88,6 @@ Constants
 
    * - Name
      - Description
-   * - ``CHSM_MAX_NESTING_LEVEL``
-     - Maximum hierarchy depth (default 8).
    * - ``C_SIG_NONE``
      - Null signal (0).
    * - ``C_SIG_INIT``
@@ -145,8 +133,7 @@ Call once after ``chsm_ctor`` and ``crf_init``.
    void chsm_dispatch(chsm_tst       *self,
                        const cevent_tst *e_pst);
 
-Dispatch an event to the current state handler.  If the handler returns
-``C_RES_PARENT``, the event is propagated up the hierarchy.
+Call the current state handler with the event, at once and past the queue.
 
 ``chsm_defer``
 ---------------
@@ -156,7 +143,7 @@ Dispatch an event to the current state handler.  If the handler returns
    void chsm_defer(chsm_tst       *self,
                     const cevent_tst *e_pst);
 
-Move the current event to the defer queue.  The event's reference count
+Put the current event into the defer queue.  The event's reference count
 is incremented.
 
 ``chsm_recall``
@@ -168,7 +155,7 @@ is incremented.
                      const cevent_tst *e_pst);
 
 Move all events from the defer queue to the front of the main event
-queue.
+queue, in their old order.
 
 Inline Helpers
 ===============
@@ -181,7 +168,7 @@ Inline Helpers
    static inline chsm_result_ten
    chsm_transition(chsm_tst *self, chsm_state_tpft target);
 
-Record a transition target and return ``C_RES_TRANS``.  Used inside
+Set the new state and return ``C_RES_TRANS``.  Used inside
 state handlers:
 
 .. code-block:: c
@@ -205,3 +192,12 @@ Return ``C_RES_HANDLED``.
    static inline chsm_result_ten chsm_ignored(chsm_tst *self);
 
 Return ``C_RES_IGNORED``.
+
+``chsm_get_state``
+-------------------
+
+.. code-block:: c
+
+   static inline chsm_state_tpft chsm_get_state(chsm_tst *self);
+
+Return the current state handler.

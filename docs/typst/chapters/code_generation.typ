@@ -15,7 +15,7 @@ All languages write the same table, so they behave alike. `tests/test_languages.
   columns: (1fr, 1.4fr, 2.6fr),
   table.header([*Target*], [*Files*], [*Your part*]),
   [`c`], [`.h`, `.c`, `_functions.c`], [`_functions.c` is written once, then yours; no library needed],
-  [`crf`], [`.c`, `_functions.h`], [the functions; runs on the CRF library],
+  [`crf`], [`.h`, `.c`, `_functions.h`, `_functions.c`], [`.h` and `_functions.c` are written once, then yours; runs on the CRF library],
   [`cpp`], [`.hpp`, `.cpp`], [derive from the class and override its functions],
   [`csharp`, `java`], [`.cs`, `.java`], [the same],
   [`python`, `javascript`, `typescript`], [`.py`, `.mjs`, `.ts`], [the same],
@@ -37,4 +37,5 @@ All languages write the same table, so they behave alike. `tests/test_languages.
 chsm generate doc/lamp.html -t rust -o src/
 chsm run inc/lamp.h
 chsm check doc/lamp.html
+chsm test doc/lamp.html --junit out/lamp.xml
 ```

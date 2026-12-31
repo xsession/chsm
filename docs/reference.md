@@ -108,7 +108,7 @@ Options:
 | `edit` | `--port N` | the TCP port; default 0, a free one chosen by the system |
 | `edit` | `--no-browser` | do not open the browser; the address is printed |
 | `edit` | `--root FOLDER` | another folder whose drawings the editor may open; can be repeated |
-| `new` | `-k`, `--kind` | `simple` (plain C, no library), `crf` (a CRF-based machine), `driver` (the default: a CRF module for a sensor on I2C, for `languages/c/modules`) |
+| `new` | `-k`, `--kind` | `simple` (plain C, no library), `crf` (a CRF-based machine), `driver` (the default: the draft of a CRF module for a sensor on I2C, see [C modules](c-modules.md#a-new-driver-for-a-sensor)) |
 | `generate` | `-t`, `--target` | a target of the table below, or `qmodel`; default: the C that the drawing says, `c` or `crf` |
 | `generate` | `-o`, `--output` | the folder; default: beside the drawing |
 | `generate` | `-n`, `--name` | the name of the machine; default: the name of the file |
@@ -122,6 +122,8 @@ Exit codes:
 | `check` | a drawing has an error (warnings alone give 0) |
 | `test` | a test fails, the drawings have no test at all, or the transitions are below `--transitions` |
 | all | the command could not be done; the reason is printed as `chsm: ...` |
+
+The exit code is 2 when the command line itself is wrong, for example an unknown option or target.
 
 The editor serves `http://127.0.0.1:<port>/` and answers only to pages of its own address. Ctrl+C ends it.
 
@@ -225,7 +227,7 @@ The editor page talks to its server with JSON. Another program can do the same. 
 | `generate` | `model`, `name`, `target` | `files`: name to text |
 | `write` | `model`, `name`, `target`, `folder` | `written`, `missing` |
 | `run` | `model`, `path` | `written` |
-| `simulate` | `model`, `answers` | a simulation: `id`, `state`, `active`, `signals`, `enabled`, `guards`, `variables`, `log` |
+| `simulate` | `model`, `answers` | a simulation: `id`, `state`, `active`, `signals`, `enabled`, `guards`, `answers`, `variables`, `log`, `transition` (the last one taken), `ways` (what can be taken now) |
 | `send` | `id`, `signal`, `answers` | the simulation after the event |
 | `fire` | `id`, `transition`, `answers` | the simulation after this transition |
 | `record` | `id`, `name` | `test`: the run as a test |
@@ -237,7 +239,7 @@ The editor page talks to its server with JSON. Another program can do the same. 
 | `live_send` | `text` | `sent` |
 | `live_feed` | `messages`, `t`, `running`, `ended` | for a debugger that reports what it reads |
 | `live_map` | `model` | which movement is which transition |
-| `new_module` | `folder`, `name`, and the fields of the module | `path`, `open` |
+| `new_module` | `folder`, `name`, `kind` (`simple`, `crf`, `driver`), and for a driver the fields that `start` names in `module` | `path`, `open` |
 
 The commands of `edit` are the functions listed in `EDITS` in `chsm/edit.py`, for example
 `{"do": "add_state", "title": "off"}`.
@@ -288,8 +290,8 @@ shorter than its period.
 
 | Folder | Content |
 | --- | --- |
-| `languages/c/c_rf` | the CRF library: `chsm`, `crf`, `cqueue`, `cpool`, `cevent`, `cvalue`, `cbits` |
-| `languages/c/modules` | modules built on CRF: bus masters, device drivers, CANopen |
+| `languages/c/c_rf` | [the CRF library](crf.md): `chsm`, `crf`, `cqueue`, `cpool`, `cevent`, `cvalue`, `cbits` |
+| `languages/c/modules` | [modules built on CRF](c-modules.md): bus masters, device drivers, CANopen |
 | `vscode-debug` | the VS Code extension, see its [README](../vscode-debug/README.md) |
 
-How to build the C tests is in the [README](../README.md#compile-modules).
+How to build the C tests is in [C modules](c-modules.md#build-and-test).

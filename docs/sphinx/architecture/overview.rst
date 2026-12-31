@@ -9,8 +9,8 @@ CHSM is organised into three layers that can be used independently.
 .. mermaid::
 
    graph TD
-     A[GUI Editor<br/>Python + JS] --> B[Code Generator<br/>AST → C / Py / JS / Java / VHDL]
-     B --> C[CRF Runtime<br/>C11 library]
+     A[GUI Editor<br/>Python + JS] --> B[Code Generator<br/>flat machine → ten languages]
+     B --> C[CRF Runtime<br/>C library]
      C --> D[Target Hardware<br/>ARM Cortex-M / POSIX]
 
 Layers
@@ -47,13 +47,17 @@ Package
      - the edits of the linear view; places states and routes transitions
    * - ``qmodel``, ``convert``
      - QModel-1 (``.qmodel``) to a drawing and back
+   * - ``sequences``, ``cexpr``
+     - the saved tests; the C of a drawing, run without a compiler
+   * - ``newmodule``
+     - ``chsm new``
    * - ``live``
      - what a running machine reports: serial port, socket, memory
 
 CRF Runtime Library
 -------------------
 
-A self-contained C11 library at ``languages/c/c_rf/``.
+A self-contained C library at ``languages/c/c_rf/``: C99, with the atomics of C11 where the compiler has them.
 
 .. list-table::
    :widths: 20 80
@@ -71,6 +75,10 @@ A self-contained C11 library at ``languages/c/c_rf/``.
      - Lock-free O(1) memory pool (CAS-based allocation)
    * - ``crf.c / .h``
      - Active object framework (new, post, step, gc)
+   * - ``cvalue.c / .h``, ``cbits.c / .h``
+     - Events from a number or from bits
+   * - ``atomic_ops.h``
+     - The two atomic functions
    * - ``chsm_cfg.h``
      - Compile-time footprint configuration
 
@@ -82,12 +90,16 @@ Directory Layout
    chsm/
    ├── chsm/                   Editor, checks, simulation, code generators
    │   ├── templates/          One Jinja template per language
-   │   ├── module_template/    What ``chsm new`` starts from
+   │   ├── module_starter/     What ``chsm new --kind simple | crf`` starts from
+   │   ├── module_template/    What ``chsm new`` starts from for a sensor
    │   └── web/                The page of the editor
+   ├── gui_react/              The desktop program
+   ├── vscode-debug/           The extension for debug sessions
    ├── tests/                  Tests of the package
    ├── languages/
    │   └── c/
    │       ├── c_rf/           CRF runtime library
+   │       ├── cmake_utils/    CMake functions (submodule)
    │       ├── modules/        Protocol & device driver modules
    │       └── unity/          Unity test framework (submodule)
    └── docs/                   This documentation

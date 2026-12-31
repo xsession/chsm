@@ -5,7 +5,8 @@ Runtime Tuning
 ==============================
 
 CHSM provides three compile-time flags that trade features for smaller
-RAM and flash footprint.  See :ref:`api_chsm_cfg` for the full API
+RAM and flash footprint.  The library and every file that includes its headers
+need the same flags; ``PUBLIC`` in the examples takes care of that.  See :ref:`api_chsm_cfg` for the full API
 reference.
 
 Quick Reference
@@ -26,7 +27,7 @@ Quick Reference
      - Remove queue overflow counter.
    * - ``CHSM_CFG_NO_DEBUG``
      - OFF
-     - Strip debug instrumentation from generated code.
+     - Leave out the log of generated code (only with ``debug_prefix``).
 
 Choosing a Profile
 ===================
@@ -37,7 +38,7 @@ Development
 Leave all flags **undefined**.  Full diagnostics are available:
 
 * ``fault_cnt`` tracks queue overflows.
-* Debug channel reports every state change.
+* With ``debug_prefix``, the log reports every handled signal.
 * Function pointers allow mock injection in unit tests.
 
 Release
@@ -47,11 +48,11 @@ Define ``CHSM_CFG_LITE`` only:
 
 .. code-block:: cmake
 
-   target_compile_definitions(my_target PRIVATE CHSM_CFG_LITE)
+   target_compile_definitions(crf PUBLIC CHSM_CFG_LITE)
 
-* Queue / pool calls are inlined by the compiler.
+* Queue and pool functions are called directly.
 * Fault counter remains for field diagnostics.
-* Debug channel still operational.
+* The log still works.
 
 Minimal (≤ 8 KB RAM MCUs)
 ---------------------------
@@ -60,18 +61,18 @@ Define all three flags:
 
 .. code-block:: cmake
 
-   target_compile_definitions(my_target PRIVATE
+   target_compile_definitions(crf PUBLIC
        CHSM_CFG_LITE
        CHSM_CFG_NO_FAULT_CNT
        CHSM_CFG_NO_DEBUG
    )
 
-Approximate savings on Cortex-M0:
+Savings on a 32-bit Cortex-M:
 
-* **−32 B** per queue (×2 per HSM = −64 B).
-* **−10 B** per pool.
-* **−36 B** per framework instance.
-* **−20 B** per module (debug buffers).
+* **−20 B** per queue (×2 per HSM = −40 B).
+* **−8 B** per pool.
+* **−20 B** for ``crf_tst``.
+* **−20 B** per module with ``debug_prefix`` (its buffer).
 
 Queue Sizing
 =============
@@ -102,6 +103,6 @@ Pool Sizing
 
 .. code-block:: c
 
-   /* Worst case: 2 HSMs × 8 queue depth + 4 defer = 20 events */
+   /* Worst case: 2 HSMs × (8 event queue + 2 deferred) = 20 events */
    #define POOL_COUNT  24
-   static uint8_t buf[sizeof(biggest_event_tst) * POOL_COUNT];
+   static _Alignas(biggest_event_tst) uint8_t buf[sizeof(biggest_event_tst) * POOL_COUNT];

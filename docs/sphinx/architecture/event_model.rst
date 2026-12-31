@@ -19,7 +19,8 @@ Base Event Structure
    } cevent_tst;
 
 ``signal_t`` defaults to ``uint16_t`` and can be redefined via the
-``SIGNAL_T`` preprocessor macro before including ``cevent.h``.
+``SIGNAL_T`` preprocessor macro; give it to the compiler, so that every
+file has the same type.
 
 Signal Classes
 ===============
@@ -79,7 +80,7 @@ The framework allocates and casts through the ``CRF_NEW`` and
 
    /* Allocate */
    #define SIG_BUTTON_PRESS_TYPE   button_event_tst
-   button_event_tst *e = CRF_NEW(SIG_BUTTON_PRESS);
+   button_event_tst *e = CRF_NEW(SIG_BUTTON_PRESS);   /* NULL when no block is free */
    e->button_id  = 3;
    e->timestamp  = HAL_GetTick();
    CRF_EMIT(e);
@@ -93,15 +94,15 @@ Garbage Collection Metadata
 
 .. code-block:: c
 
-   typedef struct {
+   typedef struct gc_info_tst {
        uint16_t ref_cnt : 12;   /* max 4095 references */
        uint16_t pool_id :  4;   /* pool 0 = static event */
    } gc_info_tst;
 
 * **ref_cnt** — Incremented by ``cevent_ref_cnt_inc`` when an event is
-  posted to a queue, decremented by ``cevent_ref_cnt_dec`` after
-  dispatch.  When it reaches zero the framework returns the event to
-  its pool.
+  posted to a queue, decremented by ``cevent_ref_cnt_dec`` when it is
+  taken out.  If it is zero after the event was handled, ``crf_step``
+  returns the event to its pool.
 * **pool_id** — Identifies the ``cpool_tst`` from which the event was
   allocated.  A ``pool_id`` of ``CEVENT_INVALID_POOL`` (0) indicates
   a static / const event that must never be freed.
@@ -121,10 +122,10 @@ Reference Counting Flow
      Pool-->>CRF: event*
      CRF-->>App: event*
      App->>CRF: CRF_POST(event, &q) → ref_cnt++
+     Note over CRF: crf_step(): cqueue_get() → ref_cnt--
      Note over CRF: dispatch to handler
-     CRF->>CRF: crf_gc(event) → ref_cnt--
      alt ref_cnt == 0
-       CRF->>Pool: cpool_gc(event) → return to free list
+       CRF->>Pool: crf_gc(event), cpool_gc() → return to free list
      end
 
 Static Events

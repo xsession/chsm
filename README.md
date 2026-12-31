@@ -18,18 +18,18 @@ CHSM (editor) features:
 * Mostly follows the UML statecharts specification (event deferral is an exception).
 * Needs Python 3.10+, Jinja and a browser; works on a phone-sized screen too.
 
-The CRF (C Reactive Framework) design was heavily influenced by Miro Samek's excellent book: [Practical UML Statecharts in C/C++](http://www.state-machine.com/psicc2/). If you are not familiar with UML statechars then I recommend reading it. All the important concepts are explained very clearly in a first few chapters with easy to understand examples.
+The CRF (C Reactive Framework) design was heavily influenced by Miro Samek's excellent book: [Practical UML Statecharts in C/C++](http://www.state-machine.com/psicc2/). If you are not familiar with UML statecharts then I recommend reading it. All the important concepts are explained very clearly in a first few chapters with easy to understand examples.
 
 CRF features:
 * Run-to-completion (RTC) execution model
-* Written in C99. (Uses C11 atomics when available, if not, than the application must define two simple atomic functions.)
+* Written in C99. (Uses C11 atomics when available, if not, then the application must define two simple atomic functions.)
 * State transitions are precalculated at code generation to avoid the runtime cost of hierarchy discovery.
 * All states are represented by functions that process events with a switch statement.
-* Optional event pools that provide simple O(1) dynamic memory handling to releive modules from buffering.
+* Optional event pools that provide simple O(1) dynamic memory handling to relieve modules from buffering.
 * Wait-free multi-producer single-consumer event queues for each state machines.
 * Events can be deferred and recalled.
 * Events can be safely generated and distributed by interrupts.
-* Optional event generators for "analog" int32 values and uint8_t bitfields.
+* Optional event generators for "analog" int32 values and bitfields of up to 32 bits.
 * Unit tests (using the Unity framework).
 
 ## Documentation
@@ -40,6 +40,8 @@ CRF features:
 | [The editor](docs/editor.md) | every part of the screen, the tabs and the keys |
 | [Reference](docs/reference.md) | labels, the drawing file, command line, languages, jobs, HTTP API, live lines |
 | [Troubleshooting](docs/troubleshooting.md) | the messages and their fixes |
+| [The CRF library](docs/crf.md) | events, queues, pools, interrupts, settings and RAM of the C library |
+| [C modules](docs/c-modules.md) | the bus masters, CANopen and chip drivers; build and test them; write a new driver |
 | [Template tutorial](docs/tutorial/index.md) | write a code template of your own |
 | [Debug sessions in VS Code](vscode-debug/README.md) | the machine beside the code with cortex-debug |
 
@@ -58,7 +60,7 @@ chsm test doc/*.html --junit out/chsm.xml   # the tests saved in the drawings
 chsm convert oven.qmodel oven.html
 chsm new my_module --kind simple        # a module in plain C: drawing, code, test; no library
 chsm new my_module --kind crf           # the same on the CRF library
-chsm new my_sensor                      # a CRF driver for a sensor on I2C, for languages/c/modules
+chsm new my_sensor                      # the draft of a CRF driver for a sensor on I2C, for languages/c/modules
 ```
 
 ### Simple or CRF-based
@@ -94,15 +96,19 @@ compiled code; `tests/test_languages.py` compares the generated code with the si
 | `chsm/` | the editor, checks, simulation and code generators |
 | `chsm/templates/` | one Jinja template per language; a new language is a template, an entry in `languages.py` and a target in `project.py` |
 | `languages/c/` | the CRF library and modules built on it |
+| `languages/java`, `js`, `python` | state machine libraries of other projects; the generated code does not use them |
 | `vscode-debug/` | VS Code: the machine beside the code in cortex-debug sessions |
 | `gui_react/` | the desktop program; its server uses the same package |
-| `tests/` | `python -m pytest` (languages without a compiler on the PC are skipped) |
+| `tests/` | `pip install -e ".[test]"`, then `python -m pytest` (languages without a compiler on the PC are skipped) |
+| `docs/` | the pages above; `docs/sphinx` and `docs/typst` are the reference manual with the C API as HTML and PDF |
 
 ## Compile modules
 
-The unit tests use [Unity](https://github.com/ThrowTheSwitch/Unity), a submodule: `git submodule update --init`.
+This needs CMake 3.19 or newer and two submodules, the CMake functions and the [Unity](https://github.com/ThrowTheSwitch/Unity)
+test framework. More in [C modules](docs/c-modules.md).
 
 ```
+git submodule update --init languages/c/cmake_utils languages/c/unity
 cmake -B build -S languages/c -DCHSM_BUILD_TESTS=ON
 ```
 
@@ -116,8 +122,7 @@ cmake --build . -t lm73_test; ctest -VV -R lm73_test
 cd build
 cmake --build . -t all; ctest
 ```
-### To listout all target
+### To list all targets
 ```
-cd build
-make help
+cmake --build build -t help
 ```

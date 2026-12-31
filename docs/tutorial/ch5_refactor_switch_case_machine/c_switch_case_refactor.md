@@ -21,8 +21,8 @@ The key parts to note are the `state_ten` and `event_ten` types, along with the 
 				"template":			"main_types.jinja",
                 "dump_ir":          true,
                 "insert":            {
-                    "start_mark":   "/* State and event types (generated code - do not edit)*/",
-                    "end_mark":     "/* End of generated code */"
+                    "start_mark":   "State and event types (generated code - do not edit)",
+                    "end_mark":     "End of generated code"
                 }
 			},
 			{
@@ -30,8 +30,8 @@ The key parts to note are the `state_ten` and `event_ten` types, along with the 
 				"output":			"main.c",
 				"template":			"main_sm.jinja",
                 "insert":            {
-                    "start_mark":   "/* State machine (generated code - do not edit)*/",
-                    "end_mark":     "/* End of generated code */"
+                    "start_mark":   "State machine (generated code - do not edit)",
+                    "end_mark":     "End of generated code"
                 }
 			}
 		]
@@ -46,9 +46,9 @@ The key parts to note are the `state_ten` and `event_ten` types, along with the 
 
 ## Start the drawing
 
-Start **Cgen** and open `main.c`.  
+Start the editor with `chsm doc/main.html` in the project folder. If the drawing does not exist yet, start `chsm` alone and save the new drawing under that name.  
 
-From the `state_ten` enum, we can identify five states: `START`, `A`, `B`, `C`, and `D`. Begin by creating these states in your diagram. Then, add an initial state and connect it to the `START` state. For now, you can remove the default empty event handlers.  
+From the `state_ten` enum, we can identify five states: `START`, `A`, `B`, `C`, and `D`. Begin by creating these states in your diagram. Then, add an initial state and connect it to the `START` state. 
 
 Your setup should look like this:  
 
@@ -409,7 +409,7 @@ void state_machine(data_tst* self, event_ten event_en)
         {% endif %}
     {% endfor %}
             }
-            {# Complation guard generation comes here #}
+            {# Completion guard generation comes here #}
             break;
 
 
@@ -423,7 +423,7 @@ void state_machine(data_tst* self, event_ten event_en)
 }
 ```
 
-Whit this we can now see the event handlers in main.c:
+With this we can now see the event handlers in main.c:
 
 ``` c
 void state_machine(data_tst* self, event_ten event_en)

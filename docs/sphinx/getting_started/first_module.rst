@@ -4,80 +4,54 @@
 Creating Your First Module
 =================================
 
-The **New Module Wizard** scaffolds a complete CHSM module with state machine
-code, CMake build file, headers, documentation stub and unit tests.
-
-Launch the Wizard
-==================
-
-1. In the editor sidebar click **New Module**.
-2. A new browser tab opens with the module creation form.
-
-Fill in the Form
-=================
+``chsm new`` makes a folder with a drawing, its code, a test and a CMake file. It has three kinds of module:
 
 .. list-table::
-   :widths: 25 75
+   :widths: 40 60
    :header-rows: 1
 
-   * - Field
-     - Description
-   * - **Module name**
-     - Identifier used for file names and C symbols (e.g. ``lm73``).
-   * - **Module version**
-     - Semantic version string (e.g. ``0.1.0``).
-   * - **Author Nick / Full Name**
-     - Attribution for file headers.
-   * - **Description**
-     - Brief text inserted into generated file comments.
-   * - **Device Address**
-     - I²C/SPI slave address (hex string, e.g. ``0x48``).
-   * - **Communication peripheral**
-     - ``I2C``, ``SPI``, ``CAN`` or ``None``.  Controls which protocol
-       library is linked and included.
-   * - **Licence**
-     - ``MIT``, ``BSD-3``, ``GPL-3.0``, ``Apache-2.0`` or ``MPL-2.0``.
-   * - **Module location**
-     - Output directory.  Use **Browse** to pick a folder.
-   * - **Package Name**
-     - CMake package namespace (default ``chsm``).
-   * - **Linked Libs**
-     - Additional CMake link targets (space-separated).
+   * - Command
+     - Result
+   * - ``chsm new lamp --kind simple``
+     - a small machine in plain C, without a library
+   * - ``chsm new lamp --kind crf``
+     - the same machine on the CRF library (:ref:`crf_runtime`)
+   * - ``chsm new my_sensor``
+     - the draft of a driver for a sensor on I2C (:ref:`gui_new_module`)
 
-Click **Generate**.  On success the button turns green and the following
-tree is created:
+A folder as the second word says where to make it; the default is the present one.
+
+What You Get
+============
 
 ::
 
-   <module_name>/
+   lamp/
+   ├── .chsm/settings.json       where the code goes
    ├── CMakeLists.txt
-   ├── doc/
-   │   └── <module_name>.html
-   ├── inc/
-   │   ├── <module_name>.h
-   │   ├── <module_name>_functions.h
-   │   └── <module_name>_regs.h
-   ├── src/
-   │   ├── <module_name>.c
-   │   └── <module_name>_functions.c
-   └── test/
-       ├── CMakeLists.txt
-       ├── tinc/
-       └── tsrc/
-           ├── main.c
-           └── ut_<module_name>_test.c
+   ├── doc/lamp.html             the drawing
+   ├── inc/lamp.h
+   ├── src/lamp.c                generated, never edit it
+   ├── src/lamp_functions.c      written once, then yours
+   └── test/main.c
+
+With ``--kind crf`` there is also ``inc/lamp_functions.h`` (generated), and ``inc/lamp.h`` is yours: it holds the signals, the
+events and the struct of the machine.
+
+Build and Run the Test
+======================
+
+.. code-block:: bash
+
+   cmake -B lamp/build -S lamp
+   cmake --build lamp/build
+   cd lamp/build && ctest
+
+A CRF-based module has to know where the library is: add ``-DCRF_DIR=<chsm>/languages/c/c_rf`` to the first command.
 
 Next Steps
 ===========
 
-* Open ``inc/<module_name>.h`` in the CHSM editor to start drawing the
-  state machine.
-* Implement action functions in ``src/<module_name>_functions.c``.
-* Add the module to your top-level ``CMakeLists.txt`` with
-  ``add_subdirectory(<module_name>)``.
-* Build and run unit tests:
-
-  .. code-block:: bash
-
-     cmake --build . -t <module_name>_test
-     ctest -VV -R <module_name>_test
+* Open the drawing: ``chsm lamp/doc/lamp.html``.
+* Change it, then write the code again: **Run the jobs of the project** in the tab *Code*, or ``chsm run lamp/inc/lamp.h``.
+* Write actions and guards in the drawing or in ``src/lamp_functions.c``.

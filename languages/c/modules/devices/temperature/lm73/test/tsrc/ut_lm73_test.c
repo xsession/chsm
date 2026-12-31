@@ -1,8 +1,6 @@
 /*
- * ut_lm73_test.c
- *
- *  Created on: 2020. dec. 30.
- *      Author: jszeman
+ * The driver talks to the real I2C master, and that to a mock of the I2C hardware with one sensor on the bus.
+ * One tick is 10 ms and moves one byte.
  */
 
 #include <stdint.h>
@@ -27,13 +25,12 @@ i2c_driver_if_tst*      drv_pst = (i2c_driver_if_tst *)&drv_mock_st;
 
 const cevent_tst*		i2c_master_events_apst[8];
 i2c_master_tst			i2c_master_st;
-uint8_t 				i2c_master_scanned_ids[127];
 
 const cevent_tst*		lm73_events_apst[8];
 lm73_tst				lm73_st;
 
 
-lm73_tst *self = 		&lm73_st; // This is necessary for macros like LM73_READ_PERIOD to work here
+lm73_tst *self = 		&lm73_st; // CRF_SEND_FUNC and the macros of the module use this name
 
 chsm_tst*				hsm_apst[] = {
 	(chsm_tst*)(&i2c_master_st),
@@ -60,14 +57,12 @@ static void tick_ms(uint32_t tick_cnt_u32)
 
 		while(CRF_STEP())
 		{
-			printf("| ");
 		}
 	}
 }
 
 void lm73_send(chsm_tst *self, const cevent_tst *e_pst)
 {
-    //printf("\n%s\n", __FUNCTION__);
 	switch(e_pst->sig)
 	{
 		case SIG_LM73_TEMP:
@@ -81,6 +76,14 @@ void lm73_send(chsm_tst *self, const cevent_tst *e_pst)
 	}
 }
 
+
+static uint16_t			bus_reset_cnt_u16;
+
+static void count_bus_reset(i2c_driver_if_tst *self)
+{
+	(void)self;
+	bus_reset_cnt_u16++;
+}
 
 TEST_SETUP(lm73)
 {
@@ -99,9 +102,10 @@ TEST_SETUP(lm73)
     cqueue_init(&q_st, events_apst, 4);
 
     ut_i2c_driver_mock_init(&drv_mock_st);
+	drv_mock_st.intf_st.reset_slave_comm = count_bus_reset;
+	bus_reset_cnt_u16 = 0;
 
 	i2c_master_st.config_st.driver_pst = drv_pst;
-	// i2c_master_st.config_st.scan_result_au8[0] = &i2c_master_scanned_ids; 
 	chsm_ctor(&i2c_master_st.super, i2c_master_top, i2c_master_events_apst, 4, 4);
 	chsm_ctor(&lm73_st.super, lm73_top, lm73_events_apst, 8, 0);
 	
@@ -123,295 +127,163 @@ TEST_TEAR_DOWN(lm73)
 {
 }
 
-/*
- * Just call setup
- */
-TEST(lm73, init)
+/* The next event the driver sent to the application, NULL if there is none. */
+static const cevent_tst* next_event(void)
 {
-	printf("\n%s\n", __FUNCTION__);
+	return q_st.get(&q_st);
 }
 
-TEST(lm73, read_id)
+static void expect_status(signal_t sig)
 {
-	printf("\n%s\n", __FUNCTION__);
+	const lm73_status_tst* s_pst = (const lm73_status_tst*)next_event();
 
-	i2c_mock_slave_device_tst dev_st = {
-        .address_u8 = LM73_0_I2C_FLOAT,
-        .nack_idx_u16 = 20,
-		.tx_data_au8 = {0x01, 0x90, // sensor id
-						0xf3, 0x80, // -25° measured value
-						0x0c, 0x80  // +25° measured value
-						}
-    };
+	TEST_ASSERT_NOT_NULL(s_pst);
+	TEST_ASSERT_EQUAL(sig, s_pst->super.sig);
+	TEST_ASSERT_EQUAL_HEX16(0xabcd, s_pst->id_u16);
+	CRF_GC(s_pst);
+}
+
+static void expect_temp(int32_t temp_C_i32)
+{
+	const lm73_temp_tst* t_pst = (const lm73_temp_tst*)next_event();
+
+	TEST_ASSERT_NOT_NULL(t_pst);
+	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, t_pst->super.sig);
+	TEST_ASSERT_EQUAL_INT32(temp_C_i32, t_pst->temp_C_i32);
+	TEST_ASSERT_EQUAL_HEX16(0xabcd, t_pst->id_u16);
+	CRF_GC(t_pst);
+}
+
+/* What the sensor answers, in the order it is read. */
+static i2c_mock_slave_device_tst dev_st;
+
+static void connect_sensor(uint8_t id_low_u8)
+{
+	dev_st = (i2c_mock_slave_device_tst){
+		.address_u8 = LM73_0_I2C_FLOAT,
+		.nack_idx_u16 = 255,
+		.tx_data_au8 = {LM73_ID_REG_VALUE >> 8, id_low_u8,
+						0xf3, 0x80,		// -25 °C
+						0x0c, 0x80}		// +25 °C
+	};
 
 	drv_mock_st.slave_pst = &dev_st;
-
-	tick_ms(10);
-
-
 }
 
-/* read_temp_twice:
- * Setup the mock device to send the id bytes and two temperature reading (-25 and 25) to the master.
- * Check, that two temperature events were sent
- */
+/* Until the first temperature was read, but not yet the second one. */
+#define START_TICKS		40
+
+/* Nothing is on the bus: no event. */
+TEST(lm73, no_sensor)
+{
+	drv_mock_st.slave_count_u16 = 0;
+
+	tick_ms(100);
+
+	TEST_ASSERT_NULL(next_event());
+	TEST_ASSERT_FALSE(lm73_st.valid_b);
+}
+
+/* The ID is right: the driver sets the sensor up, goes online and reads. */
+TEST(lm73, start)
+{
+	const uint8_t expected_au8[] = {
+		LM73_REG_ID,
+		LM73_REG_CONFIG, LM73_POWER_OFF,
+		LM73_REG_CTRLSTATUS, LM73_RESOLUTION_14BIT,
+		LM73_REG_CONFIG, LM73_POWER_ON,
+		LM73_REG_TEMPERATURE};
+
+	connect_sensor(LM73_ID_REG_VALUE & 0xff);
+	tick_ms(START_TICKS);
+
+	expect_status(SIG_LM73_ONLINE);
+	expect_temp(-25000);
+	TEST_ASSERT_NULL(next_event());
+	TEST_ASSERT_TRUE(lm73_st.valid_b);
+
+	TEST_ASSERT_EQUAL(sizeof(expected_au8), dev_st.rx_idx_u16);
+	TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_au8, dev_st.rx_data_au8, sizeof(expected_au8));
+}
+
+/* The temperature comes again after the read period. */
 TEST(lm73, read_temp_twice)
 {
-	printf("\n%s\n", __FUNCTION__);
-	    i2c_mock_slave_device_tst dev_st = {
-        .address_u8 = 0x12,
-        .nack_idx_u16 = 20,
-		.tx_data_au8 = {0x01, 0x90, 0xf3, 0x80, 0x0c, 0x80}
-    };
+	connect_sensor(LM73_ID_REG_VALUE & 0xff);
+	tick_ms(START_TICKS);
+	expect_status(SIG_LM73_ONLINE);
+	expect_temp(-25000);
 
-	
-	const lm73_temp_tst* e_pst;
-	const lm73_status_tst* s_pst;
-
-    drv_mock_st.slave_pst = &dev_st;
-
-	tick_ms(10);
-
-	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-	TEST_ASSERT(s_pst);
-	TEST_ASSERT_EQUAL(SIG_LM73_ONLINE, s_pst->super.sig);
-
-	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-	TEST_ASSERT(e_pst);
-	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-	TEST_ASSERT_EQUAL(-25, e_pst->temp_C_i32);
-
-	tick_ms((LM73_READ_PERIOD/10)+1);
-
-	uint8_t expected_au8[4] = {7, 0, 0, 0};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_au8, dev_st.rx_data_au8, 4);
-	TEST_ASSERT_EQUAL(2, dev_st.rx_idx_u16);
-	TEST_ASSERT_EQUAL(6, dev_st.tx_idx_u16);
-
-	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-	TEST_ASSERT(e_pst);
-	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-	TEST_ASSERT_EQUAL(25, e_pst->temp_C_i32);
+	tick_ms(LM73_READ_PERIOD_VALUE / 10 + 3);
+	expect_temp(25000);
+	TEST_ASSERT_EQUAL_INT32(25000, lm73_st.temp_C_i32);
 }
 
-/* read_id_retry:
- * Check that a failed ID read will be repeated after the configured time.
- */
+/* SIG_LM73_READ does not wait for the read period. */
+TEST(lm73, triggered_read)
+{
+	static const cevent_tst read_st = {.sig = SIG_LM73_READ};
+
+	lm73_st.config_st.period_ms_u16 = 10000;
+	connect_sensor(LM73_ID_REG_VALUE & 0xff);
+	tick_ms(START_TICKS);
+	expect_status(SIG_LM73_ONLINE);
+	expect_temp(-25000);
+
+	tick_ms(20);
+	TEST_ASSERT_NULL(next_event());
+
+	CRF_POST(&read_st, &lm73_st);
+	tick_ms(4);
+	expect_temp(25000);
+}
+
+/* A wrong ID: no event, the bus is reset, and after the two timeouts the driver asks again. */
 TEST(lm73, read_id_retry)
 {
-	printf("\n%s\n", __FUNCTION__);
+	connect_sensor((LM73_ID_REG_VALUE & 0xff) ^ 1);
+	tick_ms((LM73_RETRY_TIMEOUT + LM73_UNPLUGGED_TIMEOUT) / 10 - 10);
+	TEST_ASSERT_NULL(next_event());
+	TEST_ASSERT_EQUAL(1, dev_st.rx_idx_u16);
+	TEST_ASSERT_EQUAL(1, bus_reset_cnt_u16);
 
-	    i2c_mock_slave_device_tst dev_st = {
-        .address_u8 = LM73_0_I2C_FLOAT,
-        .nack_idx_u16 = 20,
-		.tx_data_au8 = {0x01, 0x90, 0xf3, 0x80, 0x0c, 0x80}
-    };
-
-	const lm73_status_tst* s_pst;
-
-    drv_mock_st.slave_pst = &dev_st;
-
-	tick_ms(10);
-
-	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-	TEST_ASSERT_NULL(s_pst);
-
-	// dev_st.address_u8 = 0x12;
-	
-	// tick_ms(LM73_RETRY_TIMEOUT-10);
-	
-	// s_pst = (lm73_status_tst*)q_st.get(&q_st);
-	// TEST_ASSERT_NULL(s_pst);
-	
-	// tick_ms(10);
-	
-	// s_pst = (lm73_status_tst*)q_st.get(&q_st);
-	// TEST_ASSERT_NOT_NULL(s_pst);
-	// TEST_ASSERT_EQUAL(SIG_LM73_ONLINE, s_pst->super.sig);
+	connect_sensor(LM73_ID_REG_VALUE & 0xff);
+	tick_ms(20 + START_TICKS);
+	expect_status(SIG_LM73_ONLINE);
+	expect_temp(-25000);
 }
 
-// /* read_id_retry_bad_id:
-//  * Check that a failed ID read will be repeated after the configured time if the data sent back
-//  * by the slave is not 0x190 for the first try.
-//  */
-// TEST(lm73, read_id_retry_bad_id)
-// {
-// 	printf("\n%s\n", __FUNCTION__);
+/* The sensor is pulled out: offline after too many errors, and online again when it is back. */
+TEST(lm73, offline_and_back)
+{
+	connect_sensor(LM73_ID_REG_VALUE & 0xff);
+	tick_ms(START_TICKS);
+	expect_status(SIG_LM73_ONLINE);
+	expect_temp(-25000);
 
-// 	    i2c_mock_slave_device_tst dev_st = {
-//         .address_u8 = 0x12,
-//         .nack_idx_u16 = 20,
-// 		.tx_data_au8 = {0x01, 0x91, 0x01, 0x90, 0x0c, 0x80}
-//     };
+	drv_mock_st.slave_count_u16 = 0;
+	tick_ms((LM73_READ_PERIOD_VALUE / 10 + 1) * (LM73_MAX_ERROR_COUNT_VALUE - 2));
+	TEST_ASSERT_NULL(next_event());
+	TEST_ASSERT_TRUE(lm73_st.valid_b);
 
-// 	const lm73_status_tst* s_pst;
+	tick_ms((LM73_READ_PERIOD_VALUE / 10 + 1) * 4);
+	expect_status(SIG_LM73_OFFLINE);
+	TEST_ASSERT_NULL(next_event());
+	TEST_ASSERT_FALSE(lm73_st.valid_b);
 
-//     drv_mock_st.slave_pst = &dev_st;
-
-// 	tick_ms(10);
-
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT_NULL(s_pst);
-	
-// 	tick_ms((LM73_RETRY_TIMEOUT-10)/10);
-	
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT_NULL(s_pst);
-	
-// 	tick_ms(10);
-	
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT_NOT_NULL(s_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_ONLINE, s_pst->super.sig);
-// }
-
-// /* go_online:
-//  * Check that after reading temperature data fails for more than LM73_MAX_ERROR_COUNT times
-//  * the state machine goes offline and invalidates the temperature data.
-//  */
-// TEST(lm73, go_online)
-// {
-// 	printf("\n%s\n", __FUNCTION__);
-
-//     i2c_mock_slave_device_tst dev_st = {
-//         .address_u8 = 0x12,
-//         .nack_idx_u16 = 20,
-// 		.tx_data_au8 = {0x01, 0x90, 0xf3, 0x80, 0x0c, 0x80}
-//     };
-
-// 	const lm73_temp_tst* e_pst;
-// 	const lm73_status_tst* s_pst;
-
-//     drv_mock_st.slave_pst = &dev_st;
-
-// 	tick_ms(10);
-
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(s_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_ONLINE, s_pst->super.sig);
-
-// 	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(e_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-// 	TEST_ASSERT_EQUAL(-25, e_pst->temp_C_i32);
-
-// 	tick_ms((LM73_READ_PERIOD_VALUE / 10) + 1);
-
-// 	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(e_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-// 	TEST_ASSERT_EQUAL(25, e_pst->temp_C_i32);
-	
-// 	TEST_ASSERT_TRUE(lm73_st.valid_b);
-// }
-
-// /* go_offline:
-//  * Check that after reading temperature data fails for more than LM73_MAX_ERROR_COUNT times
-//  * the state machine goes offline and invalidates the temperature data.
-//  */
-// TEST(lm73, go_offline)
-// {
-// 	printf("\n%s\n", __FUNCTION__);
-
-// 	    i2c_mock_slave_device_tst dev_st = {
-//         .address_u8 = 0x12,
-//         .nack_idx_u16 = 20,
-// 		.tx_data_au8 = {0x01, 0x90, 0xf3, 0x80, 0x0c, 0x80}
-//     };
-
-// 	const lm73_temp_tst* e_pst;
-// 	const lm73_status_tst* s_pst;
-
-//     drv_mock_st.slave_pst = &dev_st;
-
-// 	tick_ms(10);
-
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(s_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_ONLINE, s_pst->super.sig);
-
-// 	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(e_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-// 	TEST_ASSERT_EQUAL(-25, e_pst->temp_C_i32);
-
-// 	tick_ms((LM73_READ_PERIOD/10) + 1);
-
-// 	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(e_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-// 	TEST_ASSERT_EQUAL(25, e_pst->temp_C_i32);
-	
-// 	TEST_ASSERT_TRUE(lm73_st.valid_b);
-	
-// 	dev_st.address_u8 = 0x13;
-	
-// 	tick_ms(((LM73_READ_PERIOD/10) + 1) * LM73_MAX_ERROR_COUNT + 1);
-
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(s_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_OFFLINE, s_pst->super.sig);
-
-// 	TEST_ASSERT_FALSE(lm73_st.valid_b);
-// }
-
-// /* triggered_read:
-//  * Check that it is possible to trigger a read before the read period timeout elapses.
-//  */
-// TEST(lm73, triggered_read)
-// {
-// 	printf("\n%s\n", __FUNCTION__);
-	
-// 	    i2c_mock_slave_device_tst dev_st = {
-//         .address_u8 = 0x12,
-//         .nack_idx_u16 = 20,
-// 		.tx_data_au8 = {0x01, 0x90, 0xf3, 0x80, 0x0c, 0x80}
-//     };
-
-// 	const cevent_tst read_event = {.sig = SIG_LM73_READ};
-
-	
-// 	const lm73_temp_tst* e_pst;
-// 	const lm73_status_tst* s_pst;
-
-//     drv_mock_st.slave_pst = &dev_st;
-
-// 	tick_ms(10);
-
-// 	s_pst = (lm73_status_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(s_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_ONLINE, s_pst->super.sig);
-
-// 	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(e_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-// 	TEST_ASSERT_EQUAL(-25, e_pst->temp_C_i32);
-
-// 	tick_ms(1);
-
-// 	CRF_POST(&read_event, &lm73_st);
-
-// 	tick_ms(10);
-
-// 	uint8_t expected_au8[4] = {7, 0, 0, 0};
-//     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_au8, dev_st.rx_data_au8, 4);
-// 	TEST_ASSERT_EQUAL(2, dev_st.rx_idx_u16);
-// 	TEST_ASSERT_EQUAL(6, dev_st.tx_idx_u16);
-
-// 	e_pst = (lm73_temp_tst*)q_st.get(&q_st);
-// 	TEST_ASSERT(e_pst);
-// 	TEST_ASSERT_EQUAL(SIG_LM73_TEMP, e_pst->super.sig);
-// 	TEST_ASSERT_EQUAL(25, e_pst->temp_C_i32);
-// }
+	connect_sensor(LM73_ID_REG_VALUE & 0xff);
+	drv_mock_st.slave_count_u16 = 1;
+	tick_ms(LM73_UNPLUGGED_TIMEOUT / 10 + START_TICKS);
+	expect_status(SIG_LM73_ONLINE);
+	expect_temp(-25000);
+}
 
 TEST_GROUP_RUNNER(lm73)
 {
-	RUN_TEST_CASE(lm73, init);
-	RUN_TEST_CASE(lm73, read_id);
-	// RUN_TEST_CASE(lm73, read_temp_twice);
-	// RUN_TEST_CASE(lm73, read_id_retry);
-	// RUN_TEST_CASE(lm73, read_id_retry_bad_id);
-	// RUN_TEST_CASE(lm73, go_offline);
-	// RUN_TEST_CASE(lm73, go_online);
-	// RUN_TEST_CASE(lm73, triggered_read);
+	RUN_TEST_CASE(lm73, no_sensor);
+	RUN_TEST_CASE(lm73, start);
+	RUN_TEST_CASE(lm73, read_temp_twice);
+	RUN_TEST_CASE(lm73, triggered_read);
+	RUN_TEST_CASE(lm73, read_id_retry);
+	RUN_TEST_CASE(lm73, offline_and_back);
 }

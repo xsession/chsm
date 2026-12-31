@@ -120,6 +120,16 @@ Operation:
     * Generate a STOP condition.
 
 
+reset_slave_comm, reset_periph
+------------------------------
+Optional, may be NULL.
+
+Operation:
+    * reset_slave_comm frees a bus that a slave holds, for example with nine clock pulses and a STOP condition.
+    * reset_periph initializes the I2C peripheral again.
+    * Both are finished when they return; no event is sent.
+
+
 q_pst
 -----
 The upper layer shall set this pointer to a cqueue. The driver will send the messages here.

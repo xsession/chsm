@@ -3,10 +3,14 @@
 #include "{{cookiecutter.module_name}}_functions.h"
 #include "crf.h"
 #include "cevent.h"
-#include <stdio.h>
+#include <stddef.h>
+
+#ifdef CHSM_CFG_NO_DEBUG
+#define {{cookiecutter.module_name}}_debug_log_func(...) ((void)0)
+#endif
+
 
 static const cevent_tst sig_reset_slave_comm_st = {.sig = SIG_I2C_RESET_SLAVE_COMM};
-static const cevent_tst sig_reset_periph_st = {.sig = SIG_I2C_RESET_SLAVE_COMM};
 
 void {{cookiecutter.module_name}}_init(chsm_tst *_self, const cevent_tst *e_pst)
 {
@@ -85,7 +89,7 @@ void {{cookiecutter.module_name}}_reset_pointer(chsm_tst *_self, const cevent_ts
 }
 
 /*Send a SIG_{{cookiecutter.module_name|upper}}_OFFLINE event. This can be used to detect communication errors between the module and the I2C slave.*/
-void send_offline_event(chsm_tst *_self, const cevent_tst *e_pst)
+void {{cookiecutter.module_name}}_send_offline(chsm_tst *_self, const cevent_tst *e_pst)
 {
     {{cookiecutter.module_name}}_debug_log_func(_self,e_pst,"",__FUNCTION__);
 
@@ -95,13 +99,15 @@ void send_offline_event(chsm_tst *_self, const cevent_tst *e_pst)
 
     TYPEOF(SIG_{{cookiecutter.module_name|upper}}_OFFLINE)* offline_pst = CRF_NEW(SIG_{{cookiecutter.module_name|upper}}_OFFLINE);
 
+    if (NULL == offline_pst) return;
+
     offline_pst->id_u16 = self->config_st.id_u16;
 
     CRF_EMIT(offline_pst);
 }
 
 /*Send a SIG_{{cookiecutter.module_name|upper}}_ONLINE event. This can be used to detect successful initialization.*/
-void send_online_event(chsm_tst *_self, const cevent_tst *e_pst)
+void {{cookiecutter.module_name}}_send_online(chsm_tst *_self, const cevent_tst *e_pst)
 {
     {{cookiecutter.module_name}}_debug_log_func(_self,e_pst,"",__FUNCTION__);
 
@@ -109,6 +115,8 @@ void send_online_event(chsm_tst *_self, const cevent_tst *e_pst)
 
     self->valid_b = true;
     TYPEOF(SIG_{{cookiecutter.module_name|upper}}_ONLINE)* online_pst = CRF_NEW(SIG_{{cookiecutter.module_name|upper}}_ONLINE);
+
+    if (NULL == online_pst) return;
 
     online_pst->id_u16 = self->config_st.id_u16;
 
@@ -197,8 +205,7 @@ bool {{cookiecutter.module_name}}_inc_wait_cnt(chsm_tst *_self, const cevent_tst
 void {{cookiecutter.module_name}}_init_wait(chsm_tst *_self, const cevent_tst *e_pst)
 {
     {{cookiecutter.module_name}}_debug_log_func(_self,e_pst,"",__FUNCTION__);
-    {{cookiecutter.module_name}}_tst*   self = ({{cookiecutter.module_name}}_tst *)_self;
-//    self->wait_cnt_u16 = 0;
+    (({{cookiecutter.module_name}}_tst *)_self)->wait_cnt_u16 = 0;
 }
 
 void {{cookiecutter.module_name}}_get_resolution(chsm_tst *_self, const cevent_tst *e_pst)
@@ -249,13 +256,13 @@ void {{cookiecutter.module_name}}_update_temp(chsm_tst *_self, const cevent_tst 
     
     {{cookiecutter.module_name}}_tst*   self = ({{cookiecutter.module_name}}_tst *)_self;
 
-    {{cookiecutter.module_name}}_temp_tst* temp_pst = CRF_NEW(SIG_{{cookiecutter.module_name|upper}}_TEMP); //{{cookiecutter.module_name}}_temp_tst
+    {{cookiecutter.module_name}}_temp_tst* temp_pst = CRF_NEW(SIG_{{cookiecutter.module_name|upper}}_TEMP);
 
     if (NULL == temp_pst) return;
 
-    // Compile the value of the Temperature Data Register into a variable
-    double tdr_reg_u32 = ((((self->rx_buff_au8[0] << 8) | self->rx_buff_au8[1]) >> 2) * 0.03125);
-    int32_t temp_c_i32 = tdr_reg_u32*1000;
+    // The register is a signed number, 128 for 1 °C
+    int16_t reg_i16 = (int16_t)((self->rx_buff_au8[0] << 8) | self->rx_buff_au8[1]);
+    int32_t temp_c_i32 = (int32_t)reg_i16 * 125 / 16;
 
     temp_pst->super.sig = SIG_{{cookiecutter.module_name|upper}}_TEMP;
     temp_pst->temp_C_i32 = temp_c_i32;
@@ -272,7 +279,7 @@ void {{cookiecutter.module_name}}_update_temp(chsm_tst *_self, const cevent_tst 
     }
 }
 
-/*True, if the response data is equal to 0x190. See {{cookiecutter.module_name|upper}} datasheet section: 7.5.1.7 Identification Register*/
+/*True, if the ID that was read is {{cookiecutter.module_name|upper}}_ID_REG_VALUE.*/
 bool {{cookiecutter.module_name}}_id_match(chsm_tst *_self, const cevent_tst *e_pst)
 {
     {{cookiecutter.module_name}}_debug_log_func(_self,e_pst,"",__FUNCTION__);
@@ -306,12 +313,14 @@ bool {{cookiecutter.module_name}}_timeout(chsm_tst *_self, const cevent_tst *e_p
     return self->counter_u32 >= timeout_u32;
 }
 
+/*The sensor did not answer, or with a wrong ID: free the bus. It is asked again after {{cookiecutter.module_name|upper}}_UNPLUGGED_TIMEOUT.*/
 void {{cookiecutter.module_name}}_unplugged(chsm_tst *_self, const cevent_tst *e_pst)
 {
     {{cookiecutter.module_name}}_debug_log_func(_self,e_pst,"",__FUNCTION__);
 
     {{cookiecutter.module_name}}_tst*   self = ({{cookiecutter.module_name}}_tst *)_self;
 
+    self->valid_b = false;
+
     CRF_EMIT(&sig_reset_slave_comm_st);
 }
-

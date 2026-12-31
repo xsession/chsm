@@ -16,10 +16,6 @@ If you’re not familiar with Python, no big deal. We’re keeping things simple
 
 ![CHSM GUI](pic/t1.png)
 
-### Delete the default drawing
-
-In the GUI, press `d`, then click on the `State 0` text or anywhere on its header. When your mouse enters the header area (where the text is), the entire border of the state will light up in red. Press `d` again to delete `State 1`. Repeat this process to delete the initial state—the black dot. Now you got nothing.
-
 ### Draw a simple state machine
 
 The goal here is to make a state machine that prints A, then B, then C, then loops back to A, and so on—each time you press a button. Something like this:
@@ -27,11 +23,11 @@ The goal here is to make a state machine that prints A, then B, then C, then loo
 ![CHSM GUI](pic/t2.png)
 
 Here is how you can build this:
-1. Move your mouse to where you want a state, then press `s`. Click on the header to highlight the state in green. Fill in the `Label` and `Text` fields on the left, then hit the `Apply` buttons. Resize the state by dragging its lower-right corner. Repeat three times.
-2. Add an initial state by pressing `i`.
-3. Press `t` to connect states with transitions. As you route the transitions, each click locks in the last corner of the line.
-4. To change a transition label, click on the transition line, edit the `Label` field, and hit the `Apply` button.
-5. Click the `Save` button to save the drawing as an HTML file. For this tutorial, the drawing is saved as `project\doc\tutorial.html`.
+1. Move your mouse to where you want a state, then press `s`. Click on the state to select it, and write its name and its text (`entry/ a_entry()`) in the tab *Edit* on the right. Repeat this for the three states.
+2. Add an initial state by pressing `i` with the mouse on the empty paper, outside of the three states.
+3. Press `t` to connect states with transitions: click on a border, then on the other one. Each click in between locks in a corner of the line.
+4. To change a transition label, click on the transition line and edit the label in the tab *Edit*.
+5. Click the `Save` button to save the drawing as an HTML file. For this tutorial, the drawing is saved as `project/doc/tutorial.html`.
 
 ### Let's setup code generation
 
@@ -57,7 +53,7 @@ Here is how you can build this:
     ``` python
     # Generated code - any edits will be overwritten.
     ```
-4. Click the `Code Gen` button. This should create the following files:
+4. Open the drawing again, so that the editor sees the new jobs. In the tab *Code*, press **Run the jobs of the project**, or run `chsm run doc/tutorial.html` in the project folder. This should create the following files:
     - `state_machine.py` in the parent directory of .chsm
     - `tutorial.json` next to tutorial.html
 
@@ -70,7 +66,7 @@ Here is how you can build this:
 Yeah... something at least. It’s way easier to write a template when we have an example to look at first.
 
 The main things to keep in mind when designing architecture for Cgen are:
-1. **We can only generate entire files** - there’s no way to automatically update just sections of code.
+1. **Here we generate entire files.** A job can also replace just a marked section of a file (`insert`); [chapter 5](../ch5_refactor_switch_case_machine/c_switch_case_refactor.md) does that.
 2. **Only function calls are allowed in event handlers** - so, for example you can write `inc()` but not `i += 1` into an event handler.
 
 All this means we’ll need at least two files: a generated one for the state machine code that calls the functions we write, and another for the function implementations and any code that feeds events into the state machine.
@@ -374,7 +370,7 @@ And done! This template is fully functional and ready to use, but there’s stil
 Let's wrap things up with a quick recap of how Cgen code generation works:
 
 1. **Draw the State Machine**: Start by creating your state machine diagram in the GUI.  
-2. **Generate Code**: Press the `Code gen` button to begin the process.  
+2. **Generate Code**: Press **Run the jobs of the project** in the tab *Code*, or use `chsm run`.  
 3. **Locate `settings.json`**: The application searches through `.chsm` folders in the file path to find the appropriate `settings.json` file.  
 4. **Identify Jobs**: It reads the job list associated with your drawing from the settings file.  
 5. **Process Jobs**: The listed jobs are executed sequentially. In this tutorial, we generated just one output file, but for a C implementation, multiple files like `.c` and `.h` might be necessary. Additionally, it's possible to export a **drawio** diagram for visual representation.

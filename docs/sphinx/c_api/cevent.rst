@@ -23,12 +23,9 @@ Types
 
 Event signal identifier.  Defaults to ``uint16_t``.
 
-To override, define ``SIGNAL_T`` before including ``cevent.h``:
-
-.. code-block:: c
-
-   #define SIGNAL_T  uint8_t   /* save 1 byte per event */
-   #include <cevent.h>
+To override, give ``SIGNAL_T`` to the compiler for the library and the whole
+program: ``-DSIGNAL_T=uint32_t``.  A smaller type saves nothing, because
+``gc_info`` is aligned to 2 bytes.
 
 ``gc_info_tst``
 ----------------
@@ -37,7 +34,7 @@ Garbage-collection metadata packed into 16 bits:
 
 .. code-block:: c
 
-   typedef struct {
+   typedef struct gc_info_tst {
        uint16_t ref_cnt : 12;   /* 0 – 4095 */
        uint16_t pool_id :  4;   /* 0 – 15   */
    } gc_info_tst;
@@ -87,7 +84,7 @@ Macros
 
 .. code-block:: c
 
-   #define SIGNAL_FROM_CLASS(CLASS)  ((CLASS) * CRF_SIGNAL_CLASS_SIZE)
+   #define SIGNAL_FROM_CLASS(CLASS)  (CLASS * CRF_SIGNAL_CLASS_SIZE)
 
 Compute the base signal value for a given class ID.
 

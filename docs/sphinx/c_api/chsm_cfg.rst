@@ -15,8 +15,9 @@ Header
 
    #include <chsm_cfg.h>
 
-Include this header **before** any other CRF header, or pass the macros
-as compiler flags (``-DCHSM_CFG_LITE``).
+Give the macros to the compiler (``-DCHSM_CFG_LITE``), or remove the comment marks in this file.  ``CHSM_CFG_LITE`` and
+``CHSM_CFG_NO_FAULT_CNT`` change the size of the structs: **the library and every file that includes its headers need the same
+settings.**
 
 Configuration Macros
 =====================
@@ -49,47 +50,50 @@ Remove the ``fault_cnt`` field from ``cqueue_tst``.
 ``CHSM_CFG_NO_DEBUG``
 -----------------------
 
-Omit debug-log function pointer and the state-name buffer from
-generated code.
+Leave out the log that the CRF templates write when a job has the parameter ``debug_prefix``: the function
+``<prefix>_debug_log_func`` and its buffer ``<prefix>_debug_state_ac`` of 20 bytes.  Without ``debug_prefix`` it has no effect.
 
-**Impact:**
+``CHSM_CFG_EXTERN_ATOMICS``
+----------------------------
 
-* Approximately −20 bytes per module (varies with generated code).
-* The TCP debug channel in the GUI will not receive state-change
-  notifications from modules compiled without debug.
+The program supplies the two functions of ``atomic_ops.h`` on a PC too.  On a microcontroller it always does.
 
-RAM Savings Summary
-====================
+RAM
+===
 
-The following table shows approximate RAM savings on a 32-bit
-Cortex-M target with one HSM, one pool, and one framework instance.
+Bytes on a 32-bit Cortex-M, measured with ``arm-none-eabi-gcc``:
 
 .. list-table::
-   :widths: 35 20 20 25
+   :widths: 40 15 15 15 15
    :header-rows: 1
 
    * - Configuration
-     - Queue (×2)
-     - Pool
-     - Framework
-   * - Default (all features)
-     - 56 B
-     - 20 B
-     - 48 B
+     - ``cqueue_tst``
+     - ``chsm_tst``
+     - ``cpool_tst``
+     - ``crf_tst``
+   * - Default
+     - 32
+     - 76
+     - 20
+     - 32
+   * - ``CHSM_CFG_NO_FAULT_CNT``
+     - 28
+     - 68
+     - 20
+     - 32
    * - ``CHSM_CFG_LITE``
-     - 24 B
-     - 10 B
-     - 12 B
-   * - ``+ NO_FAULT_CNT``
-     - 16 B
-     - 10 B
-     - 12 B
-   * - ``+ NO_DEBUG``
-     - 16 B
-     - 10 B
-     - 12 B
+     - 16
+     - 44
+     - 12
+     - 12
+   * - both
+     - 12
+     - 36
+     - 12
+     - 12
 
-**Total savings** (all three flags): **~86 bytes** per HSM system.
+``chsm_tst`` contains its two queues.  With one machine and one pool, both settings together save 68 bytes.
 
 Recommended Profiles
 =====================
@@ -116,10 +120,10 @@ CMake Integration
 
 .. code-block:: cmake
 
-   target_compile_definitions(my_target PRIVATE
+   target_compile_definitions(crf PUBLIC
        CHSM_CFG_LITE
        CHSM_CFG_NO_FAULT_CNT
        CHSM_CFG_NO_DEBUG
    )
 
-Or define them in a shared ``chsm_cfg.h`` included by all modules.
+``PUBLIC`` passes them on to everything that links the library.

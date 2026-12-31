@@ -6,22 +6,22 @@ CHSM (C Hierarchical State Machine) is an integrated toolchain for designing, ge
 
 The project consists of three layers:
 
-+ *Visual Editor* — A browser-based GUI for drawing states and transitions.
-+ *Code Generator* — Jinja2-based templates that produce compileable code for C, Python, JavaScript, Java, and VHDL.
-+ *CRF Runtime Library* — A zero-malloc, ISR-safe active-object framework written in C for bare-metal and RTOS targets.
++ *Visual Editor* — A page in the browser that shows one machine as a drawing and as a linear statechart, checks and simulates it.
++ *Code Generator* — Jinja templates that write C, C++, C\#, Rust, Java, Python, TypeScript, JavaScript, Verilog and VHDL.
++ *CRF Runtime Library* — A small C library without `malloc`: event queues that interrupts can fill, memory pools and the loop that runs the machines. Simple machines do not need it.
 
 == Key Features
 
 #table(
   columns: (1fr, 2fr),
   table.header([*Feature*], [*Description*]),
-  [Visual Editor], [Browser-based drag-and-drop state machine designer with theme support.],
-  [Multi-Language], [Generate C, Python, JavaScript, Java, and VHDL from a single model.],
+  [Visual Editor], [Drawing and outline of one machine, both editable; checks, simulation, saved tests.],
+  [Multi-Language], [Ten languages from one drawing, each tested against the simulation.],
   [Zero Malloc], [All queues and pools are statically pre-allocated — no `malloc` at runtime.],
-  [ISR-Safe], [Event posting uses atomic compare-and-swap; safe to call from interrupts.],
+  [ISR-Safe], [Event posting uses an atomic addition; safe to call from interrupts.],
   [Configurable], [Three flags (`CHSM_CFG_LITE`, `NO_FAULT_CNT`, `NO_DEBUG`) trade features for smaller footprint.],
-  [Debug Channel], [TCP-based real-time state monitoring from the GUI editor.],
-  [Module Wizard], [Cookiecutter scaffolding generates build-ready module directories.],
+  [Live View], [Follows a running system over a serial port, a socket or OpenOCD, with a heat map.],
+  [New Modules], [`chsm new` makes a module with drawing, code and test.],
 )
 
 == Document Scope

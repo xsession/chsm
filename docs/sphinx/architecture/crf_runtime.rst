@@ -14,8 +14,8 @@ Design Principles
   next one is dequeued.  No preemption within a state machine step.
 * **Static memory only:** All queues and pools are pre-allocated.
   No ``malloc`` at runtime.
-* **ISR-safe event posting:** ``cqueue_put`` is wait-free (atomic
-  compare-and-swap) so interrupts can inject events safely.
+* **ISR-safe event posting:** ``cqueue_put`` is wait-free (one atomic
+  addition), so interrupts can post events.
 * **Pre-calculated transitions:** The code generator computes exit/entry
   paths at generation time; the runtime does not walk the hierarchy.
 
@@ -35,8 +35,8 @@ Execution Model
        CRF->>Q: cqueue_get()
        Q-->>CRF: event pointer
        CRF->>HSM: state_handler(self, event)
-       HSM-->>CRF: HANDLED / TRANSITION / IGNORED
-       CRF->>CRF: crf_gc(event)
+       HSM-->>CRF: returns
+       CRF->>CRF: crf_gc(event) if no queue holds it
      end
 
 The ``crf_step()`` function iterates over all registered HSMs, dequeues one
@@ -98,7 +98,7 @@ Thread Safety
      - Notes
    * - ``cqueue_put``
      - ISR-safe
-     - Atomic CAS on head; multiple producers allowed.
+     - Atomic addition on ``head``; several interrupts may post.
    * - ``cqueue_get``
      - Main-thread only
      - Single consumer assumed.
@@ -107,7 +107,21 @@ Thread Safety
      - CAS-based free-list pop.
    * - ``cpool_gc``
      - ISR-safe
-     - CAS-based free-list push.
+     - CAS-based free-list push. If an interrupt gives events back, take
+       events of that pool only in interrupts.
    * - ``crf_step``
      - Main-thread only
      - Iterates HSMs sequentially.
+   * - ``cqueue_put_left``, ``cqueue_get_right``, ``chsm_defer``, ``chsm_recall``
+     - Main-thread only
+     - They change ``tail`` or ``head`` without an atomic operation.
+
+``cqueue_put`` reserves a place and then writes the pointer. An interrupt always finishes both before the main loop goes on; a
+thread may be stopped in between. With an RTOS, run ``crf_step()`` at a lower priority than every task that posts, or lock.
+
+Atomic Operations
+=================
+
+On Linux, macOS and MinGW the library uses the atomics of C11. On every other target, a microcontroller above all, the program
+supplies ``atomic_compare_exchange_u16()`` and ``atomic_fetch_add_u16()`` (``atomic_ops.h``), usually by switching the interrupts off
+for a moment. ``CHSM_CFG_EXTERN_ATOMICS`` asks for them on a PC too.

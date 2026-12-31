@@ -62,7 +62,9 @@ def create(folder: str | Path, name: str, kind: str = "driver", **values: str) -
         target.parent.mkdir(parents=True, exist_ok=True)
         text = source.read_text(encoding="utf-8")
         target.write_text(fill(text), encoding="utf-8")
-    if kind != "driver":
+    if kind == "driver":
+        Project(out / "inc" / f"{out.name}.h").run()
+    else:
         for part in ("doc", "inc", "src"):
             (out / part).mkdir(exist_ok=True)
         path = out / "doc" / f"{out.name}.html"

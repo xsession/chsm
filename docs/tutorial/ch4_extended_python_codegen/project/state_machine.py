@@ -2,8 +2,8 @@
 
 class MyStateMachineInterface:
     EVENT_INIT  = None # Init event
-    EVENT_SPACE = None # This event is generated when the user presses the spacebar.
     EVENT_ENTER = None # This event is generated when the user presses the enter button.
+    EVENT_SPACE = None # This event is generated when the user presses the spacebar.
 
     def reset_timer(self):
         """Save the actual time in an internal variable."""
@@ -29,7 +29,7 @@ class MyStateMachineInterface:
         return False
 
 
-    def history(self):
+    def history(self, *args):
         """Return a state method."""
         return None
 

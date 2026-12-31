@@ -4,8 +4,8 @@
 CMake Build System
 ==============================
 
-The C language port uses CMake with a set of helper macros defined in
-``languages/c/cmake_utils/cmake_utils.cmake``.
+The C library and its modules are one CMake project in ``languages/c``. It needs CMake 3.19 or newer and the submodules
+``languages/c/cmake_utils`` and, for the tests, ``languages/c/unity``.
 
 Project Layout
 ===============
@@ -13,20 +13,19 @@ Project Layout
 .. code-block:: text
 
    languages/c/
-   ├── CMakeLists.txt            ← top-level project
-   ├── cmake_utils/
-   │   └── cmake_utils.cmake     ← helper macros
-   ├── c_rf/                     ← CRF runtime library
-   ├── unity/                    ← Unity test framework
+   ├── CMakeLists.txt            top-level project
+   ├── cmake_utils/              CMake functions, files for cross compilers (submodule)
+   ├── c_rf/                     CRF library
    ├── modules/
-   │   ├── chsm/                 ← HSM core module
-   │   ├── lm73/                 ← example: temperature sensor
-   │   ├── spi_master/           ← example: SPI bus master
-   │   └── ...
-   └── scripts/
+   │   ├── interfaces/           events between the modules and the hardware
+   │   ├── protocols/            i2c_master, spi_master, canopen
+   │   ├── devices/              drivers, by kind: temperature/lm73, memory/fram, ...
+   │   └── signal_classes_modules/
+   ├── scripts/                  batch files for Windows
+   └── unity/                    Unity test framework (submodule)
 
-Key CMake Macros
-=================
+Functions
+=========
 
 ``add_module_lib``
 -------------------
@@ -34,14 +33,16 @@ Key CMake Macros
 .. code-block:: cmake
 
    add_module_lib(
-       NAME        lm73
-       SOURCES     src/lm73.c src/lm73_functions.c
-       INCLUDES    inc
-       DEPENDS     chsm c_rf
+       NAME      lm73
+       PACKAGE   chsm
+       SOURCE    src/lm73.c src/lm73_functions.c
+       INCLUDE   inc
+       LINK      chsm::i2c_master signal_classes_modules
+       DEFINES   NDEBUG
+       STANDARD  11
    )
 
-Creates a static library target with correct include paths and
-link dependencies.
+Makes the static library ``lm73`` with the other name ``chsm::lm73``. When tests are on, it adds the folder ``test`` as well.
 
 ``add_module_test``
 --------------------
@@ -49,46 +50,43 @@ link dependencies.
 .. code-block:: cmake
 
    add_module_test(
-       NAME        test_lm73
-       SOURCES     test/test_lm73.c
-       DEPENDS     lm73 unity
+       NAME      lm73_test
+       SOURCE    tsrc/main.c tsrc/ut_lm73_test.c
+       LINK      unity lm73
+       DEFINES   CHSM_BUILD_TESTS
+       STANDARD  11
    )
 
-Creates a test executable linked to Unity and the module under test.
+Makes a program and registers it with ``ctest``. Both functions are in ``cmake_utils/utils/add_targets.cmake``.
 
 Build Commands
 ===============
 
+From the root of the repository:
+
 .. code-block:: bash
 
-   cd languages/c
-   cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+   cmake -B build -S languages/c -DCHSM_BUILD_TESTS=ON
    cmake --build build
    ctest --test-dir build --output-on-failure
+
+Only one test: ``cmake --build build -t lm73_test``, then ``ctest --test-dir build -V -R lm73_test``.
+
+Not every driver is part of the build: ``modules/devices/CMakeLists.txt`` says which are.
 
 Cross-Compilation
 ==================
 
-Pass a toolchain file for embedded targets:
+Pass one of the files in ``cmake_utils/compilers``:
 
 .. code-block:: bash
 
-   cmake -B build -S . \
-       -DCMAKE_TOOLCHAIN_FILE=cmake_utils/compilers/arm-none-eabi.cmake \
-       -DCMAKE_BUILD_TYPE=MinSizeRel
+   cmake -B build-stm32 -S languages/c \
+       -DCMAKE_TOOLCHAIN_FILE=cmake_utils/compilers/toolchain-stm32l4.cmake
 
-The ``compilers/`` directory contains pre-made toolchain files for
-common embedded compilers (ARM GCC, IAR, MSVC for simulation).
+The others are for MinGW, XC16 and the TI compilers (ARM, C28x, F2806x).
 
 Adding a New Module
 ====================
 
-1. Use the New Module Wizard (see :ref:`gui_new_module_wizard`), or
-   manually create the directory under ``languages/c/modules/``.
-2. Add the module to the top-level ``CMakeLists.txt``:
-
-   .. code-block:: cmake
-
-      add_subdirectory(modules/my_module)
-
-3. Build and test.
+See :ref:`gui_new_module`. Every folder of ``modules`` has a ``CMakeLists.txt`` that names its parts with ``add_subdirectory``.
